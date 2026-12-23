@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -80,6 +81,85 @@ void test_zone_and_role_wildcards() {
     const auto result = prime::allocate(officers,
         {demand("DAY", "Central", "Sergeant", "command", 1, 3, 4)});
     require(result.assignments.size() == 1, "explicit wildcard roster values should be supported");
+}
+
+
+void test_scarcity_order_preserves_specialists() {
+    const std::vector<prime::Officer> officers{
+        officer("A-SPECIALIST", "Alex", "Constable", {"traffic"}, "North", 8, 8),
+        officer("B-GENERALIST", "Blair", "Constable", {"traffic", "patrol"}, "North", 8, 8)};
+    const auto result = prime::allocate(officers, {
+        demand("TRAFFIC", "North", "Constable", "traffic", 1, 4, 8),
+        demand("PATROL", "North", "Constable", "patrol", 1, 4, 8)});
+    require(result.assignments.size() == 2, "both demands should be filled when the specialist is preserved");
+    bool specialist_on_traffic = false;
+    bool generalist_on_patrol = false;
+    for (const auto& assignment : result.assignments) {
+        specialist_on_traffic = specialist_on_traffic ||
+            (assignment.shift_id == "TRAFFIC" && assignment.officer_id == "A-SPECIALIST");
+        generalist_on_patrol = generalist_on_patrol ||
+            (assignment.shift_id == "PATROL" && assignment.officer_id == "B-GENERALIST");
+    }
+    require(specialist_on_traffic && generalist_on_patrol,
+            "the narrowest candidate group should be allocated before a broader demand");
+}
+
+void test_priority_precedes_scarcity() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic", "patrol"}, "North", 8, 8),
+        officer("B", "Blair", "Constable", {"traffic"}, "North", 8, 8)};
+    const auto result = prime::allocate(officers, {
+        demand("LOW", "North", "Constable", "patrol", 1, 1, 8),
+        demand("HIGH", "North", "Constable", "traffic", 1, 5, 8)});
+    require(result.assignments.size() == 1 &&
+            result.assignments.front().shift_id == "HIGH",
+            "higher priority demand must be processed before a scarcer lower priority demand");
+}
+
+void test_direct_input_validation_and_case_normalization() {
+    bool duplicate_rejected = false;
+    try {
+        (void)prime::allocate({
+            officer("DUP", "Alex", "Constable", {"traffic"}, "North", 8, 8),
+            officer("DUP", "Blair", "Constable", {"traffic"}, "North", 8, 8)
+        }, {demand("DAY", "North", "Constable", "traffic", 1, 5, 8)});
+    } catch (const std::invalid_argument&) {
+        duplicate_rejected = true;
+    }
+    require(duplicate_rejected, "duplicate officer IDs must be rejected by the public API");
+
+    bool non_finite_rejected = false;
+    try {
+        (void)prime::allocate({
+            officer("NAN", "Alex", "Constable", {"traffic"}, "North",
+                    std::numeric_limits<double>::quiet_NaN(), 8)
+        }, {demand("DAY", "North", "Constable", "traffic", 1, 5, 8)});
+    } catch (const std::invalid_argument&) {
+        non_finite_rejected = true;
+    }
+    require(non_finite_rejected, "non-finite officer hour limits must be rejected");
+
+    const auto normalized = prime::allocate({
+        officer("MIXED", "Casey", "CONSTABLE", {"Traffic"}, "north", 8, 8)
+    }, {demand("DAY", "North", "Constable", "traffic", 1, 5, 8)});
+    require(normalized.assignments.size() == 1,
+            "role, skill, and zone matching must be case-insensitive for direct API inputs");
+}
+
+void test_csv_row_width_mismatch_rejected() {
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto path = std::filesystem::temp_directory_path() /
+        ("prime-width-" + std::to_string(unique) + ".csv");
+    {
+        std::ofstream output(path);
+        output << "id,name,role,skills,home_zone,available_hours,max_hours,active\n"
+               << "A,Alex,Constable,traffic,North,8,8,true,unexpected\n";
+    }
+    bool rejected = false;
+    try { (void)prime::load_officers_csv(path.string()); }
+    catch (const std::runtime_error&) { rejected = true; }
+    std::filesystem::remove(path);
+    require(rejected, "CSV rows with extra or missing columns must be rejected");
 }
 
 void test_csv_loading_and_quoted_names() {
@@ -172,6 +252,10 @@ int main() {
         test_capacity_across_shifts();
         test_inactive_and_insufficient_officers();
         test_zone_and_role_wildcards();
+        test_scarcity_order_preserves_specialists();
+        test_priority_precedes_scarcity();
+        test_direct_input_validation_and_case_normalization();
+        test_csv_row_width_mismatch_rejected();
         test_csv_loading_and_quoted_names();
         test_malformed_csv_quotes_rejected();
         test_csv_formula_injection_and_overwrite_protection();

@@ -174,6 +174,15 @@ std::string required_cell(const CsvRow& row, const std::map<std::string, std::si
     return value;
 }
 
+void validate_row_width(const CsvRow& row, std::size_t expected,
+                        const std::string& path, std::size_t line) {
+    if (row.size() != expected) {
+        throw std::runtime_error(path + ": line " + std::to_string(line) +
+            ": expected " + std::to_string(expected) + " columns but found " +
+            std::to_string(row.size()));
+    }
+}
+
 double parse_hours(const std::string& value, const std::string& column,
                    const std::string& path, std::size_t line, bool allow_zero) {
     std::size_t consumed = 0;
@@ -421,6 +430,7 @@ std::vector<Officer> load_officers_csv(const std::string& path) {
     for (std::size_t index = 1; index < table.size(); ++index) {
         const auto& row = table[index];
         const std::size_t line = index + 1;
+        validate_row_width(row, table.front().size(), path, line);
         Officer officer;
         officer.id = required_cell(row, columns, "id", path, line);
         officer.name = required_cell(row, columns, "name", path, line);
@@ -456,6 +466,7 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
     for (std::size_t index = 1; index < table.size(); ++index) {
         const auto& row = table[index];
         const std::size_t line = index + 1;
+        validate_row_width(row, table.front().size(), path, line);
         Demand demand;
         demand.shift_id = required_cell(row, columns, "shift_id", path, line);
         demand.zone = required_cell(row, columns, "zone", path, line);

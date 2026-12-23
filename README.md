@@ -7,12 +7,13 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 ## Features
 
 - CSV import with required-column, type, duplicate-ID, and malformed-row validation.
-- Exact role and skill matching, with explicit `*` wildcard support for roster roles, skills, and zones.
+- Case-insensitive role, skill, and zone matching, with explicit `*` wildcard support for roster roles, skills, and zones.
 - Priority-first and scarcity-aware demand ordering.
 - Deterministic selection that prefers an officer's home zone, then lower projected workload, then fewer prior assignments, then officer ID.
 - No duplicate assignment to the same shift and no assignment beyond the lower of available and maximum hours.
 - Separate outputs for filled assignments and unfilled demand, including a reason for each shortage.
 - Safe output creation that refuses to overwrite an existing file.
+- Candidate indexes that narrow each demand to the smallest role, skill, or zone group.
 - CMake build, CTest unit and CLI smoke tests, and cross-platform GitHub Actions CI.
 
 ## Requirements
@@ -93,9 +94,9 @@ Fields containing commas, quotes, or line breaks should use standard CSV quoting
 
 ## Allocation method
 
-PRIME processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same `shift_id`, and total assigned hours cannot exceed `min(available_hours, max_hours)`.
+PRIME builds role, skill, and zone lookup indexes, then checks each demand against the smallest matching candidate group. It processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same `shift_id`, and total assigned hours cannot exceed `min(available_hours, max_hours)`.
 
-The method is deterministic for identical inputs. It is a transparent greedy heuristic, not an optimizer and not a guarantee of globally optimal staffing. The output does not account for travel time, leave systems, qualifications not represented in the CSV, union rules, fatigue, protected characteristics, or real-time incidents. Model such constraints in reviewed source data or keep the result as a draft pending manual checks.
+Role, skill, and zone matching is case-insensitive. Input rows must match their CSV header width, and the public engine API independently validates officer IDs and hour limits. The method is deterministic for identical inputs. It is a transparent greedy heuristic, not an optimizer and not a guarantee of globally optimal staffing. The output does not account for travel time, leave systems, qualifications not represented in the CSV, union rules, fatigue, protected characteristics, or real-time incidents. Model such constraints in reviewed source data or keep the result as a draft pending manual checks.
 
 ## Test
 

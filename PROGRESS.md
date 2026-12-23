@@ -6,6 +6,9 @@
 - Preserved the original commit `f9c4d6ca0d0a7d85d5957e6d0b4b3f45f1c9b0c4` on remote branch `backup-before-agent`.
 - Inspected all original root files, commit history, branches, issues, pull requests, Actions runs, and releases. The starting repository had no tests or CI.
 - Replaced the initialization stub with the C++17 workforce allocation engine and CLI.
+- Indexed officers by role, skill, and zone; each demand now scans the narrowest candidate group rather than the full roster.
+- Added direct API validation for duplicate IDs, finite/non-negative hour limits, required fields, and skills; matching is case-insensitive.
+- Added strict CSV row-width validation and regression tests for specialist preservation and priority ordering.
 - Added officer and demand CSV validation, deterministic matching, shift conflict prevention, cumulative hour limits, unfilled-demand reasons, formula-injection mitigation, and safe output handling.
 - Added seven original allocation/input tests, two additional safety tests, and an end-to-end CLI smoke test.
 - Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.
@@ -23,6 +26,8 @@
 - A direct local `git clone` was blocked because this runtime could not resolve `github.com`. GitHub Actions successfully performs clean remote checkouts for the build and test workflow.
 
 ## Verification status
+
+- Candidate-indexing and direct-input validation changes have been pushed; remote CI is the verification gate for this latest change.
 
 - GCC 14.2 / CMake 3.31.6 Release build and both CTest targets: passed.
 - Clang 17 Release build and both CTest targets: passed.
