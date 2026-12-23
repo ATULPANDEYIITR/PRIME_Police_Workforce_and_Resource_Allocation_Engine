@@ -136,6 +136,56 @@ void test_overlapping_different_shifts_are_blocked() {
             "overlapping shift shortage must be explained");
 }
 
+void test_prior_assignment_blocks_later_overlap() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
+    const auto result = prime::allocate(officers, {
+        demand("EARLY", "North", "Constable", "traffic", 1, 5, 8,
+               "2026-01-01T06:00", "2026-01-01T14:00"),
+        demand("LATE", "North", "Constable", "traffic", 1, 4, 8,
+               "2026-01-01T12:00", "2026-01-01T20:00")});
+    require(result.assignments.size() == 1 &&
+            result.assignments.front().shift_id == "EARLY",
+            "an earlier assigned interval must block a later overlapping interval");
+    require(result.unfilled.size() == 1,
+            "the later overlapping shift must remain unfilled");
+}
+
+void test_demand_csv_rejects_invalid_timestamp_and_duration() {
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory = std::filesystem::temp_directory_path() /
+        ("prime-demand-time-" + std::to_string(unique));
+    std::filesystem::create_directories(directory);
+    const auto path = directory / "demand.csv";
+    const auto write_demand = [&](const std::string& start, const std::string& end,
+                                  const std::string& hours) {
+        std::ofstream output(path);
+        output << "shift_id,shift_start,shift_end,zone,role,skill,required_count,priority,shift_hours\n"
+               << "SHIFT," << start << ',' << end
+               << ",North,Constable,traffic,1,5," << hours << "\n";
+    };
+
+    write_demand("2026-02-30T06:00", "2026-02-30T14:00", "8");
+    bool invalid_date_rejected = false;
+    try { (void)prime::load_demand_csv(path.string()); }
+    catch (const std::runtime_error& error) {
+        invalid_date_rejected = std::string(error.what()).find("line 2") != std::string::npos;
+    }
+    require(invalid_date_rejected,
+            "CSV loader must reject invalid calendar dates and identify the row");
+
+    write_demand("2026-01-01T06:00", "2026-01-01T14:00", "9");
+    bool excessive_duration_rejected = false;
+    try { (void)prime::load_demand_csv(path.string()); }
+    catch (const std::runtime_error& error) {
+        excessive_duration_rejected =
+            std::string(error.what()).find("shift_hours") != std::string::npos;
+    }
+    std::filesystem::remove_all(directory);
+    require(excessive_duration_rejected,
+            "CSV loader must reject workload hours greater than the elapsed shift window");
+}
+
 void test_adjacent_shifts_are_allowed() {
     const std::vector<prime::Officer> officers{
         officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
@@ -314,6 +364,8 @@ int main() {
         test_no_double_booking_in_same_shift();
         test_capacity_across_shifts();
         test_overlapping_different_shifts_are_blocked();
+        test_prior_assignment_blocks_later_overlap();
+        test_demand_csv_rejects_invalid_timestamp_and_duration();
         test_adjacent_shifts_are_allowed();
         test_invalid_shift_date_rejected();
         test_shift_workload_cannot_exceed_time_window();

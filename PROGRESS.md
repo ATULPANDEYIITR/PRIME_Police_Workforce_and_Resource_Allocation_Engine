@@ -15,7 +15,7 @@
 - Added timestamp validation and regression tests for overlapping, adjacent, invalid-date, and impossible-duration shifts.
 - Added CLI report-header checks for timestamp fields and ignored the local install prefix.
 - Indexed each officer's already assigned time windows in an ordered map so overlap checks inspect only neighboring intervals instead of scanning every previous assignment.
-- Added 17 unit-test cases covering allocation, validation, specialist preservation, priorities, shift overlap, duration checks, and CSV safety, plus an end-to-end CLI smoke test.
+- Added 19 unit-test cases covering allocation, validation, specialist preservation, priorities, both overlap-index directions, adjacent shifts, invalid CSV timestamps, duration checks, and CSV safety, plus an end-to-end CLI smoke test.
 - Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.
 - Added Ubuntu, Windows, and macOS GitHub Actions CI plus weekly GitHub Actions Dependabot updates.
 - Fixed the CMake smoke-test variable handling and a Windows temporary-file cleanup issue found by remote CI.
@@ -32,7 +32,7 @@
 
 ## Verification status
 
-- Candidate indexing, direct-input validation, CMake install targets, normalized output-path checks, and shift-window conflict prevention have been pushed; the latest schedule changes are awaiting remote CI verification.
+- Candidate indexing, direct-input validation, CMake install targets, normalized output-path checks, timestamped reports, shift-window conflict prevention, and workload-duration validation have been pushed. The latest CI run on the preceding commit passed Ubuntu and Windows build/test/install jobs; macOS remained queued.
 
 - GCC 14.2 / CMake 3.31.6 Release build and both CTest targets: passed.
 - Clang 17 Release build and both CTest targets: passed.
@@ -43,7 +43,7 @@
 - Malformed CSV quote rejection, spreadsheet formula neutralization, and report overwrite protection: passed.
 - Secret-pattern scan: no matching credential patterns found.
 - Unfinished-code marker scan: no TODO, FIXME, XXX, or PLACEHOLDER markers found in source files.
-- Latest GitHub Actions run for commit `2ebc629ca2b3d033843913b1d2cc62601a126fda`: Ubuntu passed; Windows passed; macOS remained queued when last checked.
+- Latest verified GitHub Actions run for commit `f2b499bcbe633697f81bc843c54846ad1c2c822d`: Ubuntu and Windows build, CTest, and install jobs passed; macOS remained queued. New regression tests are being added for the next run.
 
 ## Pending
 
