@@ -713,7 +713,9 @@ AllocationResult allocate(const std::vector<Officer>& officers,
         if (remaining <= 0) continue;
         const std::string reason = options[i] == 0
             ? "No active officer matches the required role, skill, zone, and shift capacity."
-            : "Matching officers are already assigned in this shift, do not meet the configured minimum rest interval, overlap another shift, or lack remaining hours.";
+            : (minimum_rest_hours > 0.0
+                ? "Matching officers are already assigned in this shift, do not meet the configured minimum rest interval, overlap another shift, or lack remaining hours."
+                : "Matching officers are already assigned in this shift, overlap another shift, or lack remaining hours.");
         const auto& demand = demands[i];
         result.unfilled.push_back(UnfilledDemand{demand.shift_id, demand.shift_start,
             demand.shift_end, demand.zone, demand.role, demand.skill,

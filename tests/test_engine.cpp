@@ -65,6 +65,8 @@ void test_capacity_across_shifts() {
                "2026-01-01T14:00", "2026-01-01T22:00")});
     require(result.assignments.size() == 1, "cumulative hour cap must be enforced across shifts");
     require(result.unfilled.size() == 1, "the over-capacity shift must be reported");
+    require(result.unfilled.front().reason.find("minimum rest interval") == std::string::npos,
+            "the default zero-hour setting must not claim a rest constraint caused a shortage");
 }
 
 void test_minimum_rest_blocks_short_turnaround() {
