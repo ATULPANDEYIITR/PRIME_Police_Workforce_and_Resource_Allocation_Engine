@@ -47,5 +47,5 @@
 
 ## Pending
 
-- Confirm the queued macOS job completes.
+- Confirm the latest 19-test CI matrix starts and completes on Ubuntu, Windows, and macOS.
 - Create the `backup-before-agent` tag and a versioned release when tag/release creation is supported by the connected GitHub integration.

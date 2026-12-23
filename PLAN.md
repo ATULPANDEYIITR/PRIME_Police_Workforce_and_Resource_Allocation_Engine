@@ -16,8 +16,8 @@
 - [x] Add CMake installation targets for the CLI, engine library, and public header.
 - [x] Prevent output-file collisions where different path spellings normalize to the same destination.
 - [x] Run the documented build, test, and sample CLI flow on clean GitHub Actions checkouts.
-- [x] Verify the latest remote Ubuntu and Windows jobs.
-- [ ] Verify the remote macOS job; it remains queued in the latest run.
+- [x] Verify the remote Ubuntu and Windows build, test, and install jobs for the 17-test scheduling release.
+- [ ] Verify all three jobs for the latest 19-test regression commit; GitHub has created the run but all matrix jobs are still queued.
 - [ ] Create the requested `backup-before-agent` tag; the connected GitHub actions do not expose tag creation.
 - [ ] Create a versioned release after all CI checks and tag operations are available.
 
