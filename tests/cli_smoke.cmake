@@ -27,6 +27,7 @@ execute_process(
         --demand "${SOURCE_DIRECTORY}/data/sample_demand.csv"
         --output "${ALLOCATIONS}"
         --unfilled-output "${UNFILLED}"
+        --minimum-rest-hours 0
     RESULT_VARIABLE ALLOCATE_RESULT
     OUTPUT_VARIABLE ALLOCATE_OUTPUT
     ERROR_VARIABLE ALLOCATE_ERROR)
@@ -71,6 +72,21 @@ execute_process(
     ERROR_QUIET)
 if(OVERWRITE_RESULT EQUAL 0)
     message(FATAL_ERROR "PRIME unexpectedly overwrote an existing allocation report")
+endif()
+
+set(INVALID_REST_OUTPUT "${TEST_OUTPUT_DIRECTORY}/invalid-rest.csv")
+execute_process(
+    COMMAND "${PRIME_EXECUTABLE}" allocate
+        --officers "${SOURCE_DIRECTORY}/data/sample_officers.csv"
+        --demand "${SOURCE_DIRECTORY}/data/sample_demand.csv"
+        --output "${INVALID_REST_OUTPUT}"
+        --unfilled-output "${TEST_OUTPUT_DIRECTORY}/invalid-rest-unfilled.csv"
+        --minimum-rest-hours -1
+    RESULT_VARIABLE INVALID_REST_RESULT
+    OUTPUT_QUIET
+    ERROR_QUIET)
+if(INVALID_REST_RESULT EQUAL 0 OR EXISTS "${INVALID_REST_OUTPUT}")
+    message(FATAL_ERROR "PRIME accepted a negative minimum-rest interval")
 endif()
 
 set(ALIAS_OUTPUT "${TEST_OUTPUT_DIRECTORY}/alias.csv")

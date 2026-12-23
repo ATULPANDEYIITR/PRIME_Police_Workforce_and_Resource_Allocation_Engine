@@ -11,6 +11,7 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 - Priority-first and scarcity-aware demand ordering.
 - Deterministic selection that prefers an officer's home zone, then lower projected workload, then fewer prior assignments, then officer ID.
 - No duplicate assignment to the same shift, no overlapping time windows, and no assignment beyond the lower of available and maximum hours.
+- Optional, configurable minimum rest between an officer's assigned shifts, disabled by default.
 - Separate outputs for filled assignments and unfilled demand, including a reason for each shortage.
 - Safe output creation that refuses to overwrite an existing file.
 - Candidate indexes that narrow each demand to the smallest role, skill, or zone group.
@@ -63,6 +64,8 @@ On Windows, use `build\\Release\\prime.exe` or `build\\prime.exe` as appropriate
 
 Both output files must not already exist. Choose new paths or move previous reports before running again. The command exits successfully when the plan is generated, including when some demand remains unfilled; inspect `unfilled.csv` and the console summary before using the result.
 
+Use the optional `--minimum-rest-hours HOURS` flag to require a minimum rest gap between every pair of shifts assigned to the same officer. It accepts a finite, non-negative number of hours and defaults to `0` (no additional rest buffer). The rule is checked in both time directions, regardless of demand priority. Set this value only from an approved agency policy; it is not a legal recommendation or a complete fatigue-management model.
+
 Optional Python launcher (builds the native application and forwards the remaining arguments):
 
 ```bash
@@ -106,9 +109,9 @@ Fields containing commas, quotes, or line breaks should use standard CSV quoting
 
 ## Allocation method
 
-PRIME builds role, skill, and zone lookup indexes, then checks each demand against the smallest matching candidate group. It processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same `shift_id` or receive overlapping shift windows, and total assigned hours cannot exceed `min(available_hours, max_hours)`. Adjacent windows are allowed. Shift timestamps are local wall-clock values without timezone offsets; use one timezone consistently within a plan and manually review daylight-saving transitions. The workload-hour value must not exceed the elapsed time between the two timestamps.
+PRIME builds role, skill, and zone lookup indexes, then checks each demand against the smallest matching candidate group. It processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same `shift_id` or receive overlapping shift windows. When `--minimum-rest-hours` is configured, the gap on either side of every assignment must meet that rest buffer; the default is zero hours. Total assigned hours cannot exceed `min(available_hours, max_hours)`. Adjacent windows are allowed when the configured rest buffer is zero. Shift timestamps are local wall-clock values without timezone offsets; use one timezone consistently within a plan and manually review daylight-saving transitions. The workload-hour value must not exceed the elapsed time between the two timestamps.
 
-Role, skill, and zone matching is case-insensitive. Input rows must match their CSV header width, and the public engine API independently validates officer IDs and hour limits. The method is deterministic for identical inputs. It is a transparent greedy heuristic, not an optimizer and not a guarantee of globally optimal staffing. The output does not account for travel time, leave systems, qualifications not represented in the CSV, union rules, fatigue, protected characteristics, daylight-saving transitions, or real-time incidents. Model such constraints in reviewed source data or keep the result as a draft pending manual checks.
+Role, skill, and zone matching is case-insensitive. Input rows must match their CSV header width, and the public engine API independently validates officer IDs and hour limits. The method is deterministic for identical inputs. It is a transparent greedy heuristic, not an optimizer and not a guarantee of globally optimal staffing. The output does not account for travel time, leave systems, qualifications not represented in the CSV, union rules, cumulative fatigue scoring, protected characteristics, daylight-saving transitions, or real-time incidents. The optional rest buffer is only a configurable time-gap constraint and does not replace agency policy or supervisor review. Model such constraints in reviewed source data or keep the result as a draft pending manual checks.
 
 ## Test
 
@@ -136,7 +139,7 @@ No environment variables, API keys, network access, external services, or secret
 - **CMake cannot find a compiler:** install a C++17 compiler and ensure it is available to CMake.
 - **A CSV column is missing:** compare the header with the required columns listed above; column order is flexible.
 - **A row is rejected:** the error reports the file and line. Check empty required values, invalid numbers, duplicate officer IDs, active flags, and CSV quoting.
-- **Some demand is unfilled:** inspect `unfilled.csv`. Check the role, skill, zone, active flag, hours, same-shift constraints, and time-window overlaps. Do not relax roster checks merely to force full coverage.
+- **Some demand is unfilled:** inspect `unfilled.csv`. Check the role, skill, zone, active flag, hours, same-shift constraints, configured rest interval, and time-window overlaps. Do not relax roster checks merely to force full coverage.
 - **The output already exists:** PRIME does not overwrite report files. Select a new output path or archive the earlier report.
 - **No allocation file was produced:** check the console error and ensure the destination directory exists and is writable.
 

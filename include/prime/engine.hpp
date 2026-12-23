@@ -63,7 +63,8 @@ struct AllocationResult {
 std::vector<Officer> load_officers_csv(const std::string& path);
 std::vector<Demand> load_demand_csv(const std::string& path);
 AllocationResult allocate(const std::vector<Officer>& officers,
-                          const std::vector<Demand>& demands);
+                          const std::vector<Demand>& demands,
+                          double minimum_rest_hours = 0.0);
 void write_assignments_csv(const std::string& path, const AllocationResult& result);
 void write_unfilled_csv(const std::string& path, const AllocationResult& result);
 

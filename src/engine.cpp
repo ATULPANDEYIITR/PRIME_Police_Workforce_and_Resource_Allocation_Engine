@@ -557,7 +557,8 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
 }
 
 AllocationResult allocate(const std::vector<Officer>& officers,
-                          const std::vector<Demand>& demands) {
+                          const std::vector<Demand>& demands,
+                          double minimum_rest_hours) {
     AllocationResult result;
     if (officers.empty()) throw std::invalid_argument("at least one officer is required");
     if (demands.empty()) throw std::invalid_argument("at least one demand row is required");
@@ -566,6 +567,9 @@ AllocationResult allocate(const std::vector<Officer>& officers,
     }
     if (demands.size() > 100000) {
         throw std::invalid_argument("more than 100,000 demand rows are not supported");
+    }
+    if (!std::isfinite(minimum_rest_hours) || minimum_rest_hours < 0.0) {
+        throw std::invalid_argument("minimum_rest_hours must be a finite non-negative number");
     }
 
     std::set<std::string> officer_ids;
@@ -663,9 +667,17 @@ AllocationResult allocate(const std::vector<Officer>& officers,
                 const auto [start, end] = demand_windows[demand_index];
                 const auto& officer_windows = assigned_windows[officer_index];
                 const auto next_window = officer_windows.lower_bound(start);
-                if (next_window != officer_windows.end() && next_window->first < end) return;
-                if (next_window != officer_windows.begin() &&
-                    std::prev(next_window)->second > start) return;
+                if (next_window != officer_windows.end()) {
+                    const double gap_hours =
+                        static_cast<double>(next_window->first - end) / 60.0;
+                    if (gap_hours + 1e-9 < minimum_rest_hours) return;
+                }
+                if (next_window != officer_windows.begin()) {
+                    const auto previous_window = std::prev(next_window);
+                    const double gap_hours =
+                        static_cast<double>(start - previous_window->second) / 60.0;
+                    if (gap_hours + 1e-9 < minimum_rest_hours) return;
+                }
 
                 const double limit = capacity(officer);
                 const double projected = assigned_hours[officer_index] + demand.shift_hours;
@@ -701,7 +713,7 @@ AllocationResult allocate(const std::vector<Officer>& officers,
         if (remaining <= 0) continue;
         const std::string reason = options[i] == 0
             ? "No active officer matches the required role, skill, zone, and shift capacity."
-            : "Matching officers are already assigned in this shift, have an overlapping shift, or lack remaining hours.";
+            : "Matching officers are already assigned in this shift, do not meet the configured minimum rest interval, overlap another shift, or lack remaining hours.";
         const auto& demand = demands[i];
         result.unfilled.push_back(UnfilledDemand{demand.shift_id, demand.shift_start,
             demand.shift_end, demand.zone, demand.role, demand.skill,

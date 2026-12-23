@@ -16,6 +16,8 @@
 - Added CLI report-header checks for timestamp fields and ignored the local install prefix.
 - Indexed each officer's already assigned time windows in an ordered map so overlap checks inspect only neighboring intervals instead of scanning every previous assignment.
 - Added 19 unit-test cases covering allocation, validation, specialist preservation, priorities, both overlap-index directions, adjacent shifts, invalid CSV timestamps, duration checks, and CSV safety, plus an end-to-end CLI smoke test.
+- Added a configurable minimum inter-shift rest buffer to the public API and CLI; enforced gaps before and after assigned intervals, with a zero-hour default.
+- Added four regression tests for short turnarounds, exact rest thresholds, reverse chronological priority, and invalid rest values; extended CLI smoke coverage for accepted and rejected rest settings.
 - Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.
 - Added Ubuntu, Windows, and macOS GitHub Actions CI plus weekly GitHub Actions Dependabot updates.
 - Fixed the CMake smoke-test variable handling and a Windows temporary-file cleanup issue found by remote CI.
@@ -43,9 +45,10 @@
 - Malformed CSV quote rejection, spreadsheet formula neutralization, and report overwrite protection: passed.
 - Secret-pattern scan: no matching credential patterns found.
 - Unfinished-code marker scan: no TODO, FIXME, XXX, or PLACEHOLDER markers found in source files.
-- Latest verified GitHub Actions run for commit `f2b499bcbe633697f81bc843c54846ad1c2c822d`: Ubuntu and Windows build, CTest, and install jobs passed; macOS remained queued. New regression tests are being added for the next run.
+- GitHub Actions run `51230917248` for the 19-test revision passed Ubuntu and Windows build, CTest, and install jobs; macOS remained queued when checked.
+- The minimum-rest feature and its 23-test suite are now on `main`; CI for this newer revision is pending.
 
 ## Pending
 
-- Confirm the latest 19-test CI matrix starts and completes on Ubuntu, Windows, and macOS.
+- Confirm the latest 23-test CI matrix completes on Ubuntu, Windows, and macOS.
 - Create the `backup-before-agent` tag and a versioned release when tag/release creation is supported by the connected GitHub integration.

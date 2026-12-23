@@ -1,5 +1,6 @@
 #include "prime/engine.hpp"
 
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -24,14 +25,29 @@ void print_help() {
         << "  --officers FILE          Officer roster CSV (required).\n"
         << "  --demand FILE            Staffing demand CSV (required).\n"
         << "  --output FILE            Assignment output (default: allocation.csv).\n"
-        << "  --unfilled-output FILE   Unfilled demand output (default: unfilled.csv).\n\n"
+        << "  --unfilled-output FILE   Unfilled demand output (default: unfilled.csv).\n"
+        << "  --minimum-rest-hours H   Minimum rest between shifts (default: 0).\n\n"
         << "Outputs are planning recommendations and require supervisor review.\n";
+}
+
+double parse_minimum_rest_hours(const std::string& value) {
+    std::size_t consumed = 0;
+    double hours = 0.0;
+    try {
+        hours = std::stod(value, &consumed);
+    } catch (const std::exception&) {
+        throw std::invalid_argument("--minimum-rest-hours must be a finite non-negative number");
+    }
+    if (consumed != value.size() || !std::isfinite(hours) || hours < 0.0) {
+        throw std::invalid_argument("--minimum-rest-hours must be a finite non-negative number");
+    }
+    return hours;
 }
 
 std::map<std::string, std::string> parse_options(int argc, char** argv, int start) {
     std::map<std::string, std::string> options;
     const std::set<std::string> allowed{
-        "--officers", "--demand", "--output", "--unfilled-output"};
+        "--officers", "--demand", "--output", "--unfilled-output", "--minimum-rest-hours"};
     for (int i = start; i < argc; ++i) {
         const std::string key = argv[i];
         if (allowed.count(key) == 0) throw std::invalid_argument("unknown option: " + key);
@@ -68,6 +84,8 @@ int main(int argc, char** argv) {
             throw std::invalid_argument("unknown command: " + command);
         }
         const auto options = parse_options(argc, argv, 2);
+        const double minimum_rest_hours = options.count("--minimum-rest-hours")
+            ? parse_minimum_rest_hours(options.at("--minimum-rest-hours")) : 0.0;
         const auto officers = prime::load_officers_csv(options.at("--officers"));
         const auto demands = prime::load_demand_csv(options.at("--demand"));
 
@@ -92,7 +110,7 @@ int main(int argc, char** argv) {
             throw std::runtime_error("an output file already exists; choose new paths to avoid overwriting data");
         }
 
-        const auto result = prime::allocate(officers, demands);
+        const auto result = prime::allocate(officers, demands, minimum_rest_hours);
         prime::write_assignments_csv(assignments_path, result);
         try {
             prime::write_unfilled_csv(unfilled_path, result);

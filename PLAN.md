@@ -7,17 +7,20 @@
 - [x] Validate officer and demand CSV schemas, values, numeric ranges, and duplicate identifiers.
 - [x] Match active officers by role, skill, zone, shift uniqueness, time-window overlap, and hour limits.
 - [x] Reject invalid local timestamps and workload durations that exceed the elapsed shift window.
+- [x] Apply an optional, finite, non-negative minimum inter-shift rest buffer in both chronological directions.
 - [x] Verify both interval-index conflict directions, adjacent-shift acceptance, and timestamp columns in generated reports.
 - [x] Produce assignment and unfilled-demand reports without overwriting existing files.
 - [x] Add unit coverage for matching, capacity, conflicts, malformed CSV, formula injection, and output safety.
+- [x] Add unit coverage for minimum-rest thresholds, reverse chronological ordering, and invalid rest settings.
 - [x] Add a CLI smoke test that validates sample inputs, generates reports, checks row counts, and checks overwrite protection.
 - [x] Document setup, usage, inputs, outputs, algorithm, safety boundaries, architecture, and troubleshooting.
 - [x] Add cross-platform GitHub Actions CI and weekly Dependabot updates.
 - [x] Add CMake installation targets for the CLI, engine library, and public header.
 - [x] Prevent output-file collisions where different path spellings normalize to the same destination.
 - [x] Run the documented build, test, and sample CLI flow on clean GitHub Actions checkouts.
-- [x] Verify the remote Ubuntu and Windows build, test, and install jobs for the 17-test scheduling release.
-- [ ] Verify all three jobs for the latest 19-test regression commit; GitHub has created the run but all matrix jobs are still queued.
+- [x] Verify the remote Ubuntu and Windows build, test, and install jobs for the 19-test regression revision.
+- [ ] Verify the macOS job for the 19-test regression revision; it remains queued.
+- [ ] Verify the new minimum-rest implementation on all three CI platforms.
 - [ ] Create the requested `backup-before-agent` tag; the connected GitHub actions do not expose tag creation.
 - [ ] Create a versioned release after all CI checks and tag operations are available.
 

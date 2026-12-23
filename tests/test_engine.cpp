@@ -67,6 +67,63 @@ void test_capacity_across_shifts() {
     require(result.unfilled.size() == 1, "the over-capacity shift must be reported");
 }
 
+void test_minimum_rest_blocks_short_turnaround() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
+    const auto result = prime::allocate(officers, {
+        demand("DAY", "North", "Constable", "traffic", 1, 5, 8,
+               "2026-01-01T06:00", "2026-01-01T14:00"),
+        demand("EVENING", "North", "Constable", "traffic", 1, 4, 8,
+               "2026-01-01T18:00", "2026-01-02T02:00")}, 8.0);
+    require(result.assignments.size() == 1 && result.unfilled.size() == 1,
+            "a configured rest interval must block a short turnaround");
+    require(result.unfilled.front().reason.find("minimum rest interval") != std::string::npos,
+            "unfilled demand should explain the configured rest constraint");
+}
+
+void test_exact_minimum_rest_is_allowed() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
+    const auto result = prime::allocate(officers, {
+        demand("DAY", "North", "Constable", "traffic", 1, 5, 8,
+               "2026-01-01T06:00", "2026-01-01T14:00"),
+        demand("NEXT", "North", "Constable", "traffic", 1, 4, 8,
+               "2026-01-01T22:00", "2026-01-02T06:00")}, 8.0);
+    require(result.assignments.size() == 2,
+            "a gap equal to the configured minimum rest interval must be allowed");
+}
+
+void test_minimum_rest_checks_future_assignment() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
+    const auto result = prime::allocate(officers, {
+        demand("LATE", "North", "Constable", "traffic", 1, 5, 8,
+               "2026-01-01T18:00", "2026-01-02T02:00"),
+        demand("EARLY", "North", "Constable", "traffic", 1, 4, 8,
+               "2026-01-01T06:00", "2026-01-01T14:00")}, 8.0);
+    require(result.assignments.size() == 1 &&
+            result.assignments.front().shift_id == "LATE" &&
+            result.unfilled.size() == 1,
+            "rest checks must also protect the gap before an already assigned future shift");
+}
+
+void test_invalid_minimum_rest_values_rejected() {
+    const std::vector<double> invalid_values{
+        -0.1, std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::infinity()};
+    for (const double value : invalid_values) {
+        bool rejected = false;
+        try {
+            (void)prime::allocate({
+                officer("A", "Alex", "Constable", {"traffic"}, "North", 8, 8)
+            }, {demand("DAY", "North", "Constable", "traffic", 1, 5, 8)}, value);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        require(rejected, "negative and non-finite minimum rest values must be rejected");
+    }
+}
+
 void test_inactive_and_insufficient_officers() {
     const std::vector<prime::Officer> officers{
         officer("A", "Alex", "Constable", {"traffic"}, "North", 12, 12, false),
@@ -367,6 +424,10 @@ int main() {
         test_prior_assignment_blocks_later_overlap();
         test_demand_csv_rejects_invalid_timestamp_and_duration();
         test_adjacent_shifts_are_allowed();
+        test_minimum_rest_blocks_short_turnaround();
+        test_exact_minimum_rest_is_allowed();
+        test_minimum_rest_checks_future_assignment();
+        test_invalid_minimum_rest_values_rejected();
         test_invalid_shift_date_rejected();
         test_shift_workload_cannot_exceed_time_window();
         test_inactive_and_insufficient_officers();
