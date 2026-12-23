@@ -521,8 +521,14 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
         demand.shift_id = required_cell(row, columns, "shift_id", path, line);
         demand.shift_start = required_cell(row, columns, "shift_start", path, line);
         demand.shift_end = required_cell(row, columns, "shift_end", path, line);
-        const auto parsed_start = parse_datetime_minutes(demand.shift_start, "shift_start");
-        const auto parsed_end = parse_datetime_minutes(demand.shift_end, "shift_end");
+        std::int64_t parsed_start = 0;
+        std::int64_t parsed_end = 0;
+        try {
+            parsed_start = parse_datetime_minutes(demand.shift_start, "shift_start");
+            parsed_end = parse_datetime_minutes(demand.shift_end, "shift_end");
+        } catch (const std::invalid_argument& error) {
+            throw std::runtime_error(path + ": line " + std::to_string(line) + ": " + error.what());
+        }
         if (parsed_end <= parsed_start) {
             throw std::runtime_error(path + ": line " + std::to_string(line) +
                                      ": shift_end must be later than shift_start");

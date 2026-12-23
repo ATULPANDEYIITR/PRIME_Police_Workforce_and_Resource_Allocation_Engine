@@ -45,11 +45,11 @@ struct Assignment {
 
 struct UnfilledDemand {
     std::string shift_id;
+    std::string shift_start;
+    std::string shift_end;
     std::string zone;
     std::string role;
     std::string skill;
-    std::string shift_start;
-    std::string shift_end;
     int priority{0};
     int remaining_count{0};
     std::string reason;

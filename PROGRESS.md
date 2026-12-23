@@ -11,7 +11,8 @@
 - Added strict CSV row-width validation and regression tests for specialist preservation, priority ordering, and direct API validation.
 - Added CMake install targets and CI install verification; normalized output paths to prevent alias collisions.
 - Added explicit local shift start/end timestamps and block assignments that overlap in time, including across different shift IDs; adjacent shift windows remain eligible.
-- Added officer and demand CSV validation, deterministic matching, shift conflict prevention, cumulative hour limits, unfilled-demand reasons, formula-injection mitigation, and safe output handling.
+- Added officer and demand CSV validation, deterministic matching, same-shift and overlapping-time conflict prevention, cumulative hour limits, unfilled-demand reasons with shift timestamps, formula-injection mitigation, and safe output handling.
+- Added timestamp validation and regression tests for overlapping, adjacent, and invalid-date shifts.
 - Added seven original allocation/input tests, two additional safety tests, and an end-to-end CLI smoke test.
 - Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.
 - Added Ubuntu, Windows, and macOS GitHub Actions CI plus weekly GitHub Actions Dependabot updates.
@@ -29,7 +30,7 @@
 
 ## Verification status
 
-- Candidate indexing, direct-input validation, CMake install targets, normalized output-path checks, and shift-window conflict prevention have been pushed; remote CI is the verification gate for the latest scheduling change.
+- Candidate indexing, direct-input validation, CMake install targets, normalized output-path checks, and shift-window conflict prevention have been pushed; the latest schedule changes are awaiting remote CI verification.
 
 - GCC 14.2 / CMake 3.31.6 Release build and both CTest targets: passed.
 - Clang 17 Release build and both CTest targets: passed.

@@ -229,6 +229,9 @@ void test_csv_loading_and_quoted_names() {
     require(officers.size() == 1 && officers.front().name == "Morgan, Alex",
             "quoted comma in name must be parsed");
     require(demands.size() == 1, "valid demand CSV must load");
+    require(demands.front().shift_start == "2026-01-01T06:00" &&
+            demands.front().shift_end == "2026-01-01T14:00",
+            "valid shift timestamps must be retained by the CSV loader");
     std::filesystem::remove_all(directory);
 }
 
