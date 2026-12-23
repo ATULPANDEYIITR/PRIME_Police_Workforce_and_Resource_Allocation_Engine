@@ -29,4 +29,9 @@ if(BUILD_TESTING)
         target_compile_options(prime_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
     endif()
     add_test(NAME prime_unit_tests COMMAND prime_tests)
+    add_test(NAME prime_cli_smoke COMMAND ${CMAKE_COMMAND}
+        "-DPRIME_EXECUTABLE=$<TARGET_FILE:prime>"
+        "-DSOURCE_DIRECTORY=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DTEST_OUTPUT_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/cli-smoke"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.cmake")
 endif()

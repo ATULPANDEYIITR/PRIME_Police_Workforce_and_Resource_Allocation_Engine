@@ -13,7 +13,7 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 - No duplicate assignment to the same shift and no assignment beyond the lower of available and maximum hours.
 - Separate outputs for filled assignments and unfilled demand, including a reason for each shortage.
 - Safe output creation that refuses to overwrite an existing file.
-- CMake build, CTest unit tests, and cross-platform GitHub Actions CI.
+- CMake build, CTest unit and CLI smoke tests, and cross-platform GitHub Actions CI.
 
 ## Requirements
 

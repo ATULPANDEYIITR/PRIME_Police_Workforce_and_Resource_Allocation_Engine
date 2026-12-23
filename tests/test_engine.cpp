@@ -122,6 +122,43 @@ void test_duplicate_officer_ids_rejected() {
     require(rejected, "duplicate officer identifiers must fail validation");
 }
 
+
+void test_malformed_csv_quotes_rejected() {
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto path = std::filesystem::temp_directory_path() /
+        ("prime-malformed-" + std::to_string(unique) + ".csv");
+    {
+        std::ofstream output(path);
+        output << "id,name,role,skills,home_zone,available_hours,max_hours,active\n"
+               << "A,\"Malformed\"tail,Constable,traffic,North,8,8,true\n";
+    }
+    bool rejected = false;
+    try { (void)prime::load_officers_csv(path.string()); }
+    catch (const std::runtime_error&) { rejected = true; }
+    std::filesystem::remove(path);
+    require(rejected, "characters after a closing CSV quote must be rejected");
+}
+
+void test_csv_formula_injection_and_overwrite_protection() {
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto path = std::filesystem::temp_directory_path() /
+        ("prime-output-" + std::to_string(unique) + ".csv");
+    prime::AllocationResult result;
+    result.assignments.push_back(prime::Assignment{
+        "DAY", "A", "=SUM(1,1)", "North", "Constable", "traffic", 5, 8.0, 8.0});
+    prime::write_assignments_csv(path.string(), result);
+    std::ifstream input(path);
+    const std::string content((std::istreambuf_iterator<char>(input)),
+                              std::istreambuf_iterator<char>());
+    require(content.find("'=SUM(1,1)") != std::string::npos,
+            "spreadsheet formula-like text must be neutralized in CSV exports");
+    bool overwrite_rejected = false;
+    try { prime::write_assignments_csv(path.string(), result); }
+    catch (const std::runtime_error&) { overwrite_rejected = true; }
+    std::filesystem::remove(path);
+    require(overwrite_rejected, "existing report files must not be overwritten");
+}
+
 }  // namespace
 
 int main() {
@@ -132,6 +169,8 @@ int main() {
         test_inactive_and_insufficient_officers();
         test_zone_and_role_wildcards();
         test_csv_loading_and_quoted_names();
+        test_malformed_csv_quotes_rejected();
+        test_csv_formula_injection_and_overwrite_protection();
         test_duplicate_officer_ids_rejected();
         std::cout << "All PRIME tests passed.\n";
         return 0;

@@ -18,6 +18,13 @@
 - The active GitHub connector has push-capable operations but does not expose a tag-creation action. A backup branch was created instead; the requested tag remains outstanding.
 - A fresh \`git clone\` from this runtime failed because the environment cannot resolve \`github.com\`. Local builds use the reconstructed source and remote source verification uses GitHub API reads.
 
+## Verification status
+
+- Local CMake Release build and CTest unit plus CLI smoke tests: passed.
+- Sample input validation and allocation: 5 assigned, 0 unfilled.
+- CSV formula neutralization, malformed quote rejection, and output overwrite protection: passed.
+- Initial remote CI run: Ubuntu and Windows jobs passed; macOS was queued at last inspection.
+
 ## Pending
 
 - Re-read the committed tree and compare it with the intended changes.
