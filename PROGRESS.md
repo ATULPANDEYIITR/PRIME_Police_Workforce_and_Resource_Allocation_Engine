@@ -20,7 +20,7 @@
 
 ## Verification status
 
-- Local CMake Release build and CTest unit plus CLI smoke tests: passed.
+- Local CMake Release build and CTest unit plus CLI smoke tests: passed; remote CMake smoke-test script was corrected in a follow-up commit and is awaiting CI confirmation.
 - Sample input validation and allocation: 5 assigned, 0 unfilled.
 - CSV formula neutralization, malformed quote rejection, and output overwrite protection: passed.
 - Initial remote CI run: Ubuntu and Windows jobs passed; macOS was queued at last inspection.
