@@ -149,11 +149,13 @@ void test_csv_formula_injection_and_overwrite_protection() {
     result.assignments.push_back(prime::Assignment{
         "DAY", "A", "=SUM(1,1)", "North", "Constable", "traffic", 5, 8.0, 8.0});
     prime::write_assignments_csv(path.string(), result);
-    std::ifstream input(path);
-    const std::string content((std::istreambuf_iterator<char>(input)),
-                              std::istreambuf_iterator<char>());
-    require(content.find("'=SUM(1,1)") != std::string::npos,
-            "spreadsheet formula-like text must be neutralized in CSV exports");
+    {
+        std::ifstream input(path);
+        const std::string content((std::istreambuf_iterator<char>(input)),
+                                  std::istreambuf_iterator<char>());
+        require(content.find("'=SUM(1,1)") != std::string::npos,
+                "spreadsheet formula-like text must be neutralized in CSV exports");
+    }
     bool overwrite_rejected = false;
     try { prime::write_assignments_csv(path.string(), result); }
     catch (const std::runtime_error&) { overwrite_rejected = true; }
