@@ -7,7 +7,7 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 ## Features
 
 - CSV import with required-column, type, duplicate-ID, and malformed-row validation.
-- Exact role and skill matching, with explicit \`*\` wildcard support for roster roles, skills, and zones.
+- Exact role and skill matching, with explicit `*` wildcard support for roster roles, skills, and zones.
 - Priority-first and scarcity-aware demand ordering.
 - Deterministic selection that prefers an officer's home zone, then lower projected workload, then fewer prior assignments, then officer ID.
 - No duplicate assignment to the same shift and no assignment beyond the lower of available and maximum hours.
@@ -19,44 +19,44 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 
 - CMake 3.20 or newer.
 - A C++17 compiler (GCC 10+, Clang 10+, or a current MSVC toolchain recommended).
-- Python 3.9+ is optional and only needed for the convenience launcher \`main.py\`.
+- Python 3.9+ is optional and only needed for the convenience launcher `main.py`.
 
 The native application has no third-party runtime dependencies.
 
 ## Build
 
-\`\`\`bash
+```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
-\`\`\`
+```
 
-The executable is \`build/prime\` on Linux/macOS and \`build/Release/prime.exe\` with a Visual Studio multi-configuration generator on Windows. For a single-configuration Windows generator, it is usually \`build/prime.exe\`.
+The executable is `build/prime` on Linux/macOS and `build/Release/prime.exe` with a Visual Studio multi-configuration generator on Windows. For a single-configuration Windows generator, it is usually `build/prime.exe`.
 
 ## Validate inputs
 
-\`\`\`bash
+```bash
 ./build/prime validate --officers data/sample_officers.csv --demand data/sample_demand.csv
-\`\`\`
+```
 
-On Windows, use \`build\\Release\\prime.exe\` or \`build\\prime.exe\` as appropriate.
+On Windows, use `build\\Release\\prime.exe` or `build\\prime.exe` as appropriate.
 
 ## Generate an allocation
 
-\`\`\`bash
-./build/prime allocate \\
-  --officers data/sample_officers.csv \\
-  --demand data/sample_demand.csv \\
-  --output allocation.csv \\
+```bash
+./build/prime allocate \
+  --officers data/sample_officers.csv \
+  --demand data/sample_demand.csv \
+  --output allocation.csv \
   --unfilled-output unfilled.csv
-\`\`\`
+```
 
-Both output files must not already exist. Choose new paths or move previous reports before running again. The command exits successfully when the plan is generated, including when some demand remains unfilled; inspect \`unfilled.csv\` and the console summary before using the result.
+Both output files must not already exist. Choose new paths or move previous reports before running again. The command exits successfully when the plan is generated, including when some demand remains unfilled; inspect `unfilled.csv` and the console summary before using the result.
 
 Optional Python launcher (builds the native application and forwards the remaining arguments):
 
-\`\`\`bash
+```bash
 python main.py validate --officers data/sample_officers.csv --demand data/sample_demand.csv
-\`\`\`
+```
 
 ## CSV configuration
 
@@ -66,14 +66,14 @@ Required columns, in any order:
 
 | Column | Meaning | Validation |
 |---|---|---|
-| \`id\` | Stable, unique roster identifier | Required and unique |
-| \`name\` | Display name | Required |
-| \`role\` | Officer role or \`*\` for any role | Required |
-| \`skills\` | One or more skills separated by \`|\`; \`*\` matches any skill | Required |
-| \`home_zone\` | Preferred zone or \`*\` for any zone | Required |
-| \`available_hours\` | Hours available in the planning period | Finite number, zero or greater |
-| \`max_hours\` | Maximum hours permitted in the planning period | Finite number, zero or greater |
-| \`active\` | Whether the officer may be considered | \`true\`/\`false\`, \`yes\`/\`no\`, or \`1\`/\`0\` |
+| `id` | Stable, unique roster identifier | Required and unique |
+| `name` | Display name | Required |
+| `role` | Officer role or `*` for any role | Required |
+| `skills` | One or more skills separated by `|`; `*` matches any skill | Required |
+| `home_zone` | Preferred zone or `*` for any zone | Required |
+| `available_hours` | Hours available in the planning period | Finite number, zero or greater |
+| `max_hours` | Maximum hours permitted in the planning period | Finite number, zero or greater |
+| `active` | Whether the officer may be considered | `true`/`false`, `yes`/`no`, or `1`/`0` |
 
 ### Staffing demand
 
@@ -81,49 +81,49 @@ Required columns, in any order:
 
 | Column | Meaning | Validation |
 |---|---|---|
-| \`shift_id\` | Shared identifier for a shift; an officer can be used once per shift | Required |
-| \`zone\` | Deployment zone | Required |
-| \`role\` | Required role | Required |
-| \`skill\` | Required skill | Required |
-| \`required_count\` | Number of officers needed | Integer from 1 to 100,000 |
-| \`priority\` | Demand priority; 5 is highest and 1 is lowest | Integer from 1 to 5 |
-| \`shift_hours\` | Hours consumed by the assignment | Finite positive number |
+| `shift_id` | Shared identifier for a shift; an officer can be used once per shift | Required |
+| `zone` | Deployment zone | Required |
+| `role` | Required role | Required |
+| `skill` | Required skill | Required |
+| `required_count` | Number of officers needed | Integer from 1 to 100,000 |
+| `priority` | Demand priority; 5 is highest and 1 is lowest | Integer from 1 to 5 |
+| `shift_hours` | Hours consumed by the assignment | Finite positive number |
 
-Fields containing commas, quotes, or line breaks should use standard CSV quoting. Skill lists use \`|\` within one CSV field. Wildcards are supported only where explicitly documented above.
+Fields containing commas, quotes, or line breaks should use standard CSV quoting. Skill lists use `|` within one CSV field. Wildcards are supported only where explicitly documented above.
 
 ## Allocation method
 
-PRIME processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same \`shift_id\`, and total assigned hours cannot exceed \`min(available_hours, max_hours)\`.
+PRIME processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same `shift_id`, and total assigned hours cannot exceed `min(available_hours, max_hours)`.
 
 The method is deterministic for identical inputs. It is a transparent greedy heuristic, not an optimizer and not a guarantee of globally optimal staffing. The output does not account for travel time, leave systems, qualifications not represented in the CSV, union rules, fatigue, protected characteristics, or real-time incidents. Model such constraints in reviewed source data or keep the result as a draft pending manual checks.
 
 ## Test
 
-\`\`\`bash
+```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
-\`\`\`
+```
 
 ## Architecture
 
-- \`include/prime/engine.hpp\`: core data types and public engine interface.
-- \`src/engine.cpp\`: CSV loading/validation, matching, and CSV output.
-- \`src/main.cpp\`: command-line interface and error handling.
-- \`tests/test_engine.cpp\`: allocation and CSV validation tests.
-- \`data/\`: fictional sample officer and demand CSV files.
-- \`.github/workflows/ci.yml\`: build and test on Linux, Windows, and macOS.
+- `include/prime/engine.hpp`: core data types and public engine interface.
+- `src/engine.cpp`: CSV loading/validation, matching, and CSV output.
+- `src/main.cpp`: command-line interface and error handling.
+- `tests/test_engine.cpp`: allocation and CSV validation tests.
+- `data/`: fictional sample officer and demand CSV files.
+- `.github/workflows/ci.yml`: build and test on Linux, Windows, and macOS.
 
 ## Configuration and security
 
-No environment variables, API keys, network access, external services, or secrets are required. CLI flags define input and output paths. \`.env.example\` is retained as an explicit note that no environment-based configuration is currently used. Do not place classified, personal, or live operational data in this repository or in sample files. Restrict access to any real roster and generated allocation reports according to the owning agency's policies.
+No environment variables, API keys, network access, external services, or secrets are required. CLI flags define input and output paths. `.env.example` is retained as an explicit note that no environment-based configuration is currently used. Do not place classified, personal, or live operational data in this repository or in sample files. Restrict access to any real roster and generated allocation reports according to the owning agency's policies.
 
 ## Troubleshooting
 
 - **CMake cannot find a compiler:** install a C++17 compiler and ensure it is available to CMake.
 - **A CSV column is missing:** compare the header with the required columns listed above; column order is flexible.
 - **A row is rejected:** the error reports the file and line. Check empty required values, invalid numbers, duplicate officer IDs, active flags, and CSV quoting.
-- **Some demand is unfilled:** inspect \`unfilled.csv\`. Check the role, skill, zone, active flag, hours, and same-shift constraints. Do not relax roster checks merely to force full coverage.
+- **Some demand is unfilled:** inspect `unfilled.csv`. Check the role, skill, zone, active flag, hours, and same-shift constraints. Do not relax roster checks merely to force full coverage.
 - **The output already exists:** PRIME does not overwrite report files. Select a new output path or archive the earlier report.
 - **No allocation file was produced:** check the console error and ensure the destination directory exists and is writable.
 

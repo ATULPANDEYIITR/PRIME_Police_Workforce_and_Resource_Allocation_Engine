@@ -2,26 +2,28 @@
 
 ## Definition of done
 
-- [x] Preserve the initial repository state on a remote backup branch.
-- [x] Define the project as a deterministic police workforce planning CLI.
-- [x] Validate officer and demand CSV schemas, values, and duplicate identifiers.
-- [x] Match by active status, role, skill, zone, shift conflict, and hour limits.
+- [x] Preserve the original project state on remote branch `backup-before-agent`.
+- [x] Implement the deterministic C++17 police workforce planning CLI.
+- [x] Validate officer and demand CSV schemas, values, numeric ranges, and duplicate identifiers.
+- [x] Match active officers by role, skill, zone, shift uniqueness, and hour limits.
 - [x] Produce assignment and unfilled-demand reports without overwriting existing files.
-- [x] Add tests for matching, workload limits, shift conflicts, and malformed roster data.
-- [x] Document build, inputs, outputs, algorithm, safety boundaries, and troubleshooting.
-- [x] Add cross-platform CI for build and tests.
-- [ ] Create the requested \`backup-before-agent\` tag (requires a tag-creation GitHub operation not available in the active connector).
-- [ ] Verify a fresh clone using the README on a network-enabled runner.
-- [ ] Verify GitHub Actions completes successfully after the final push.
-- [ ] Tag a versioned release after all checks pass.
+- [x] Add unit coverage for matching, capacity, conflicts, malformed CSV, formula injection, and output safety.
+- [x] Add a CLI smoke test that validates sample inputs, generates reports, checks row counts, and checks overwrite protection.
+- [x] Document setup, usage, inputs, outputs, algorithm, safety boundaries, architecture, and troubleshooting.
+- [x] Add cross-platform GitHub Actions CI and weekly Dependabot updates.
+- [x] Run the documented build, test, and sample CLI flow on clean GitHub Actions checkouts.
+- [x] Verify the latest remote Ubuntu and Windows jobs.
+- [ ] Verify the remote macOS job; it remains queued in the latest run.
+- [ ] Create the requested `backup-before-agent` tag; the connected GitHub actions do not expose tag creation.
+- [ ] Create a versioned release after all CI checks and tag operations are available.
 
 ## Milestones
 
-1. **Core engine:** CSV parsing, schema validation, deterministic allocation, unfilled-demand handling.
-2. **CLI and reports:** \`validate\` and \`allocate\` commands, safe report creation, sample data.
-3. **Quality:** C++ unit tests and warning-enabled CMake build.
-4. **Delivery:** README, architecture notes, changelog, progress log, and cross-platform CI.
-5. **Remote verification:** clean-checkout build/test and Actions status review.
+1. **Core engine:** CSV parsing, schema validation, deterministic allocation, and unfilled-demand handling.
+2. **CLI and reports:** `validate` and `allocate` commands, safe report creation, and sample data.
+3. **Quality:** warning-enabled C++17 build, unit tests, CLI smoke test, and sanitizer checks.
+4. **Delivery:** README, algorithm notes, plan, changelog, progress log, and cross-platform CI.
+5. **Remote verification:** clean checkout, build, test, and sample CLI execution on GitHub-hosted runners.
 
 ## Decisions
 
@@ -30,3 +32,4 @@
 - Treat all assignments as proposals requiring supervisor review; the CLI has no dispatch or production integration.
 - Use deterministic priority/scarcity ordering and transparent tie-breakers rather than opaque scoring.
 - Do not overwrite existing output reports.
+- Keep the application local and CLI-based because the existing repository contained no web service or deployment configuration.

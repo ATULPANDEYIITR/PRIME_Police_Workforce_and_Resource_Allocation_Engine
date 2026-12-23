@@ -6,7 +6,7 @@ An officer record defines a unique roster ID, role, skills, preferred zone, avai
 
 ## Eligibility
 
-An officer is eligible for a demand row only when the officer is active, the role matches (or the roster role is \`*\`/\`any\`), the required skill is present (or the roster skill list contains \`*\`), the home zone matches (or is \`*\`/\`any\`), and the lower of available and maximum hours can cover the shift.
+An officer is eligible for a demand row only when the officer is active, the role matches (or the roster role is `*`/`any`), the required skill is present (or the roster skill list contains `*`), the home zone matches (or is `*`/`any`), and the lower of available and maximum hours can cover the shift.
 
 ## Ordering and selection
 

@@ -2,32 +2,40 @@
 
 ## Completed
 
-- Confirmed repository ownership and admin/push permissions for \`ATULPANDEYIITR/PRIME_Police_Workforce_and_Resource_Allocation_Engine\`.
-- Preserved the original commit \`f9c4d6ca0d0a7d85d5957e6d0b4b3f45f1c9b0c4\` on remote branch \`backup-before-agent\`.
-- Inspected all five tracked root files, the two-commit history, branch state, issues, pull requests, Actions runs, and releases.
-- Recorded baseline: CMake/GCC build succeeds; executable only prints an initialization message; no tests or CI existed.
-- Implemented and pushed the C++17 planning engine, CLI, and seven unit-test cases in commit \`65a15ecd82236e5a9bdbd6ab12933c77aa6a39e6\`.
-- Added sample data, README, algorithm notes, plan, changelog, environment template, and ignore rules in the documentation milestone.
-- Added cross-platform GitHub Actions build/test CI and weekly GitHub Actions Dependabot updates.
+- Confirmed repository ownership and admin/push permissions for `ATULPANDEYIITR/PRIME_Police_Workforce_and_Resource_Allocation_Engine`.
+- Preserved the original commit `f9c4d6ca0d0a7d85d5957e6d0b4b3f45f1c9b0c4` on remote branch `backup-before-agent`.
+- Inspected all original root files, commit history, branches, issues, pull requests, Actions runs, and releases. The starting repository had no tests or CI.
+- Replaced the initialization stub with the C++17 workforce allocation engine and CLI.
+- Added officer and demand CSV validation, deterministic matching, shift conflict prevention, cumulative hour limits, unfilled-demand reasons, formula-injection mitigation, and safe output handling.
+- Added seven original allocation/input tests, two additional safety tests, and an end-to-end CLI smoke test.
+- Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.
+- Added Ubuntu, Windows, and macOS GitHub Actions CI plus weekly GitHub Actions Dependabot updates.
+- Fixed the CMake smoke-test variable handling and a Windows temporary-file cleanup issue found by remote CI.
+- Upgraded `actions/checkout` to `v7`, which uses the Node 24 runtime.
+- Pushed all changes directly to `main` using fast-forward updates and Conventional Commit messages.
 
 ## Decisions and constraints
 
-- The repository was a minimal C++17/CMake stub. PRIME remains a local planning CLI with no database, network, dispatch, or operational integrations.
+- PRIME remains a local planning CLI with no database, network, dispatch, or operational integrations.
 - Matching is deterministic and uses priority, candidate scarcity, role, skill, zone, shift uniqueness, and hour capacity.
 - All outputs require human review; the program is not a final staffing authority.
-- The active GitHub connector has push-capable operations but does not expose a tag-creation action. A backup branch was created instead; the requested tag remains outstanding.
-- A fresh \`git clone\` from this runtime failed because the environment cannot resolve \`github.com\`. Local builds use the reconstructed source and remote source verification uses GitHub API reads.
+- The original-state backup is a branch, not a tag. The connected GitHub actions in this session do not expose tag or release creation.
+- A direct local `git clone` was blocked because this runtime could not resolve `github.com`. GitHub Actions successfully performs clean remote checkouts for the build and test workflow.
 
 ## Verification status
 
-- Local CMake Release build and CTest unit plus CLI smoke tests: passed; Windows CI exposed an open-file cleanup issue in the formula-export unit test, now fixed by closing the input stream before deletion.
-- Sample input validation and allocation: 5 assigned, 0 unfilled.
-- CSV formula neutralization, malformed quote rejection, and output overwrite protection: passed.
-- Initial remote CI run: Ubuntu and Windows jobs passed; macOS was queued at last inspection.
+- GCC 14.2 / CMake 3.31.6 Release build and both CTest targets: passed.
+- Clang 17 Release build and both CTest targets: passed.
+- AddressSanitizer and UndefinedBehaviorSanitizer build and CTest run: passed.
+- Python convenience launcher: compiled and ran the validation and allocation commands successfully.
+- Sample input validation: 6 officers and 4 demand rows accepted.
+- Sample allocation: 5 assignment rows and 0 unfilled demand rows.
+- Malformed CSV quote rejection, spreadsheet formula neutralization, and report overwrite protection: passed.
+- Secret-pattern scan: no matching credential patterns found.
+- Unfinished-code marker scan: no TODO, FIXME, XXX, or PLACEHOLDER markers found in source files.
+- Latest GitHub Actions run for commit `2ebc629ca2b3d033843913b1d2cc62601a126fda`: Ubuntu passed; Windows passed; macOS remained queued when last checked.
 
 ## Pending
 
-- Re-read the committed tree and compare it with the intended changes.
-- Run GitHub Actions and review the final checks.
-- Complete fresh-clone verification on a network-enabled runner if available.
-- Create backup/release tags when a tag-capable GitHub operation is available.
+- Confirm the queued macOS job completes.
+- Create the `backup-before-agent` tag and a versioned release when tag/release creation is supported by the connected GitHub integration.
