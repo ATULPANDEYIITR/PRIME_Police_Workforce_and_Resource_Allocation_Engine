@@ -1,0 +1,7 @@
+id,name,role,skills,home_zone,available_hours,max_hours,active
+P-001,Anaya Sharma,Constable,traffic|patrol,North,16,40,true
+P-002,Rohan Mehta,Constable,patrol,South,12,40,true
+P-003,Diya Rao,Constable,community|traffic,*,12,40,true
+P-004,Kabir Singh,Sergeant,command,Central,10,40,true
+P-005,Meera Das,Constable,traffic|community,North,8,32,true
+P-006,Inactive Example,Constable,traffic,North,8,32,false
