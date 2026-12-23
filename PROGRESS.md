@@ -10,6 +10,7 @@
 - Added direct API validation for duplicate IDs, finite/non-negative hour limits, required fields, and skills; matching is case-insensitive.
 - Added strict CSV row-width validation and regression tests for specialist preservation, priority ordering, and direct API validation.
 - Added CMake install targets and CI install verification; normalized output paths to prevent alias collisions.
+- Added explicit local shift start/end timestamps and block assignments that overlap in time, including across different shift IDs; adjacent shift windows remain eligible.
 - Added officer and demand CSV validation, deterministic matching, shift conflict prevention, cumulative hour limits, unfilled-demand reasons, formula-injection mitigation, and safe output handling.
 - Added seven original allocation/input tests, two additional safety tests, and an end-to-end CLI smoke test.
 - Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.
@@ -28,7 +29,7 @@
 
 ## Verification status
 
-- Candidate-indexing and direct-input validation changes have been pushed; remote CI is the verification gate for this latest change.
+- Candidate indexing, direct-input validation, CMake install targets, normalized output-path checks, and shift-window conflict prevention have been pushed; remote CI is the verification gate for the latest scheduling change.
 
 - GCC 14.2 / CMake 3.31.6 Release build and both CTest targets: passed.
 - Clang 17 Release build and both CTest targets: passed.

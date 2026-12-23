@@ -10,7 +10,7 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 - Case-insensitive role, skill, and zone matching, with explicit `*` wildcard support for roster roles, skills, and zones.
 - Priority-first and scarcity-aware demand ordering.
 - Deterministic selection that prefers an officer's home zone, then lower projected workload, then fewer prior assignments, then officer ID.
-- No duplicate assignment to the same shift and no assignment beyond the lower of available and maximum hours.
+- No duplicate assignment to the same shift, no overlapping time windows, and no assignment beyond the lower of available and maximum hours.
 - Separate outputs for filled assignments and unfilled demand, including a reason for each shortage.
 - Safe output creation that refuses to overwrite an existing file.
 - Candidate indexes that narrow each demand to the smallest role, skill, or zone group.
@@ -93,20 +93,22 @@ Required columns, in any order:
 | Column | Meaning | Validation |
 |---|---|---|
 | `shift_id` | Shared identifier for a shift; an officer can be used once per shift | Required |
+| `shift_start` | Local shift start in `YYYY-MM-DDTHH:MM` format | Valid calendar date and time |
+| `shift_end` | Local shift end in `YYYY-MM-DDTHH:MM` format; must be later than start | Valid calendar date and time |
 | `zone` | Deployment zone | Required |
 | `role` | Required role | Required |
 | `skill` | Required skill | Required |
 | `required_count` | Number of officers needed | Integer from 1 to 100,000 |
 | `priority` | Demand priority; 5 is highest and 1 is lowest | Integer from 1 to 5 |
-| `shift_hours` | Hours consumed by the assignment | Finite positive number |
+| `shift_hours` | Workload hours consumed by the assignment; it may be shorter than the wall-clock shift span | Finite positive number |
 
 Fields containing commas, quotes, or line breaks should use standard CSV quoting. Skill lists use `|` within one CSV field. Wildcards are supported only where explicitly documented above.
 
 ## Allocation method
 
-PRIME builds role, skill, and zone lookup indexes, then checks each demand against the smallest matching candidate group. It processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same `shift_id`, and total assigned hours cannot exceed `min(available_hours, max_hours)`.
+PRIME builds role, skill, and zone lookup indexes, then checks each demand against the smallest matching candidate group. It processes higher-priority demand first. For equal priority, demand with fewer eligible officers is processed first. Each staffing slot is matched to an active officer with the requested role, skill, and zone (or an explicit wildcard). Candidate selection prefers an exact home-zone match, then the lower projected utilization of the officer's available/max-hour limit, then fewer previous assignments, then the lexicographically smaller roster ID. An officer cannot fill two requirements with the same `shift_id` or receive overlapping shift windows, and total assigned hours cannot exceed `min(available_hours, max_hours)`. Adjacent windows are allowed. Shift timestamps are local wall-clock values without timezone offsets; use one timezone consistently within a plan and manually review daylight-saving transitions.
 
-Role, skill, and zone matching is case-insensitive. Input rows must match their CSV header width, and the public engine API independently validates officer IDs and hour limits. The method is deterministic for identical inputs. It is a transparent greedy heuristic, not an optimizer and not a guarantee of globally optimal staffing. The output does not account for travel time, leave systems, qualifications not represented in the CSV, union rules, fatigue, protected characteristics, or real-time incidents. Model such constraints in reviewed source data or keep the result as a draft pending manual checks.
+Role, skill, and zone matching is case-insensitive. Input rows must match their CSV header width, and the public engine API independently validates officer IDs and hour limits. The method is deterministic for identical inputs. It is a transparent greedy heuristic, not an optimizer and not a guarantee of globally optimal staffing. The output does not account for travel time, leave systems, qualifications not represented in the CSV, union rules, fatigue, protected characteristics, daylight-saving transitions, or real-time incidents. Model such constraints in reviewed source data or keep the result as a draft pending manual checks.
 
 ## Test
 
@@ -134,7 +136,7 @@ No environment variables, API keys, network access, external services, or secret
 - **CMake cannot find a compiler:** install a C++17 compiler and ensure it is available to CMake.
 - **A CSV column is missing:** compare the header with the required columns listed above; column order is flexible.
 - **A row is rejected:** the error reports the file and line. Check empty required values, invalid numbers, duplicate officer IDs, active flags, and CSV quoting.
-- **Some demand is unfilled:** inspect `unfilled.csv`. Check the role, skill, zone, active flag, hours, and same-shift constraints. Do not relax roster checks merely to force full coverage.
+- **Some demand is unfilled:** inspect `unfilled.csv`. Check the role, skill, zone, active flag, hours, same-shift constraints, and time-window overlaps. Do not relax roster checks merely to force full coverage.
 - **The output already exists:** PRIME does not overwrite report files. Select a new output path or archive the earlier report.
 - **No allocation file was produced:** check the console error and ensure the destination directory exists and is writable.
 

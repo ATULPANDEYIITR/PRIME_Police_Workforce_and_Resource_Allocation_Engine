@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -200,6 +201,54 @@ double parse_hours(const std::string& value, const std::string& column,
                                  (allow_zero ? "a finite non-negative number" : "a finite positive number"));
     }
     return number;
+}
+
+std::int64_t parse_datetime_minutes(const std::string& value, const std::string& field) {
+    const auto fail = [&]() -> std::invalid_argument {
+        return std::invalid_argument(field + " must be a valid local timestamp in YYYY-MM-DDTHH:MM format");
+    };
+    if (value.size() != 16 || value[4] != '-' || value[7] != '-' ||
+        value[10] != 'T' || value[13] != ':') {
+        throw fail();
+    }
+    const auto digits = [&](std::size_t offset, std::size_t count) {
+        int number = 0;
+        for (std::size_t i = offset; i < offset + count; ++i) {
+            const unsigned char c = static_cast<unsigned char>(value[i]);
+            if (!std::isdigit(c)) throw fail();
+            number = number * 10 + static_cast<int>(c - static_cast<unsigned char>('0'));
+        }
+        return number;
+    };
+
+    const int year = digits(0, 4);
+    const int month = digits(5, 2);
+    const int day = digits(8, 2);
+    const int hour = digits(11, 2);
+    const int minute = digits(14, 2);
+    if (year < 1 || month < 1 || month > 12 || hour > 23 || minute > 59) {
+        throw fail();
+    }
+
+    static const int month_lengths[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = (year % 400 == 0) || (year % 4 == 0 && year % 100 != 0);
+    int maximum_day = month_lengths[month - 1];
+    if (month == 2 && leap) maximum_day = 29;
+    if (day < 1 || day > maximum_day) throw fail();
+
+    const int adjusted_year = year - (month <= 2 ? 1 : 0);
+    const int era = adjusted_year / 400;
+    const unsigned int year_of_era = static_cast<unsigned int>(adjusted_year - era * 400);
+    const unsigned int adjusted_month = month > 2
+        ? static_cast<unsigned int>(month - 3)
+        : static_cast<unsigned int>(month + 9);
+    const unsigned int day_of_year = (153U * adjusted_month + 2U) / 5U +
+                                     static_cast<unsigned int>(day - 1);
+    const unsigned int day_of_era = year_of_era * 365U + year_of_era / 4U -
+                                    year_of_era / 100U + day_of_year;
+    const std::int64_t days_since_epoch =
+        static_cast<std::int64_t>(era) * 146097 + static_cast<std::int64_t>(day_of_era) - 719468;
+    return days_since_epoch * 1440 + static_cast<std::int64_t>(hour) * 60 + minute;
 }
 
 int parse_integer(const std::string& value, const std::string& column,
@@ -460,7 +509,8 @@ std::vector<Officer> load_officers_csv(const std::string& path) {
 std::vector<Demand> load_demand_csv(const std::string& path) {
     const CsvTable table = read_csv(path);
     const auto columns = make_header(table.front(),
-        {"shift_id", "zone", "role", "skill", "required_count", "priority", "shift_hours"}, path);
+        {"shift_id", "shift_start", "shift_end", "zone", "role", "skill",
+         "required_count", "priority", "shift_hours"}, path);
     std::vector<Demand> demands;
     long long total_slots = 0;
     for (std::size_t index = 1; index < table.size(); ++index) {
@@ -469,6 +519,14 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
         validate_row_width(row, table.front().size(), path, line);
         Demand demand;
         demand.shift_id = required_cell(row, columns, "shift_id", path, line);
+        demand.shift_start = required_cell(row, columns, "shift_start", path, line);
+        demand.shift_end = required_cell(row, columns, "shift_end", path, line);
+        const auto parsed_start = parse_datetime_minutes(demand.shift_start, "shift_start");
+        const auto parsed_end = parse_datetime_minutes(demand.shift_end, "shift_end");
+        if (parsed_end <= parsed_start) {
+            throw std::runtime_error(path + ": line " + std::to_string(line) +
+                                     ": shift_end must be later than shift_start");
+        }
         demand.zone = required_cell(row, columns, "zone", path, line);
         demand.role = required_cell(row, columns, "role", path, line);
         demand.skill = lower(required_cell(row, columns, "skill", path, line));
@@ -523,6 +581,7 @@ AllocationResult allocate(const std::vector<Officer>& officers,
     }
 
     long long total_slots = 0;
+    std::vector<std::pair<std::int64_t, std::int64_t>> demand_windows(demands.size());
     for (std::size_t i = 0; i < demands.size(); ++i) {
         const auto& demand = demands[i];
         if (demand.required_count <= 0 || demand.priority < 1 || demand.priority > 5 ||
@@ -531,6 +590,13 @@ AllocationResult allocate(const std::vector<Officer>& officers,
             trim(demand.role).empty() || trim(demand.skill).empty()) {
             throw std::invalid_argument("invalid demand at index " + std::to_string(i));
         }
+        const std::int64_t start = parse_datetime_minutes(demand.shift_start, "shift_start");
+        const std::int64_t end = parse_datetime_minutes(demand.shift_end, "shift_end");
+        if (end <= start) {
+            throw std::invalid_argument("shift_end must be later than shift_start for demand " +
+                                        demand.shift_id);
+        }
+        demand_windows[i] = {start, end};
         total_slots += demand.required_count;
         if (total_slots > 100000) {
             throw std::invalid_argument("total required_count exceeds the 100,000-slot safety limit");
@@ -564,6 +630,7 @@ AllocationResult allocate(const std::vector<Officer>& officers,
     std::vector<double> assigned_hours(officers.size(), 0.0);
     std::vector<std::size_t> assignment_counts(officers.size(), 0);
     std::vector<std::set<std::string>> assigned_shifts(officers.size());
+    std::vector<std::vector<std::pair<std::int64_t, std::int64_t>>> assigned_windows(officers.size());
     std::vector<int> filled(demands.size(), 0);
 
     for (const std::size_t demand_index : order) {
@@ -576,6 +643,11 @@ AllocationResult allocate(const std::vector<Officer>& officers,
                 const auto& officer = officers[officer_index];
                 if (!eligible_for(officer, demand)) return;
                 if (assigned_shifts[officer_index].count(trim(demand.shift_id)) != 0) return;
+                const auto [start, end] = demand_windows[demand_index];
+                const bool overlaps = std::any_of(
+                    assigned_windows[officer_index].begin(), assigned_windows[officer_index].end(),
+                    [&](const auto& window) { return start < window.second && window.first < end; });
+                if (overlaps) return;
 
                 const double limit = capacity(officer);
                 const double projected = assigned_hours[officer_index] + demand.shift_hours;
@@ -596,10 +668,12 @@ AllocationResult allocate(const std::vector<Officer>& officers,
             assigned_hours[best] += demand.shift_hours;
             ++assignment_counts[best];
             assigned_shifts[best].insert(trim(demand.shift_id));
+            assigned_windows[best].push_back(demand_windows[demand_index]);
             ++filled[demand_index];
             result.assignments.push_back(Assignment{
-                demand.shift_id, officer.id, officer.name, demand.zone, demand.role,
-                demand.skill, demand.priority, demand.shift_hours, assigned_hours[best]});
+                demand.shift_id, demand.shift_start, demand.shift_end, officer.id, officer.name,
+                demand.zone, demand.role, demand.skill, demand.priority,
+                demand.shift_hours, assigned_hours[best]});
         }
     }
 
@@ -608,20 +682,22 @@ AllocationResult allocate(const std::vector<Officer>& officers,
         if (remaining <= 0) continue;
         const std::string reason = options[i] == 0
             ? "No active officer matches the required role, skill, zone, and shift capacity."
-            : "Matching officers are already assigned in this shift or lack remaining hours.";
+            : "Matching officers are already assigned in this shift, have an overlapping shift, or lack remaining hours.";
         const auto& demand = demands[i];
-        result.unfilled.push_back(UnfilledDemand{demand.shift_id, demand.zone, demand.role,
-            demand.skill, demand.priority, remaining, reason});
+        result.unfilled.push_back(UnfilledDemand{demand.shift_id, demand.shift_start,
+            demand.shift_end, demand.zone, demand.role, demand.skill,
+            demand.priority, remaining, reason});
     }
     return result;
 }
 
 void write_assignments_csv(const std::string& path, const AllocationResult& result) {
     std::ostringstream output;
-    output << "shift_id,officer_id,officer_name,zone,role,skill,priority,shift_hours,total_assigned_hours\n";
+    output << "shift_id,shift_start,shift_end,officer_id,officer_name,zone,role,skill,priority,shift_hours,total_assigned_hours\n";
     output << std::fixed << std::setprecision(2);
     for (const auto& item : result.assignments) {
-        output << csv_escape(item.shift_id) << ',' << csv_escape(item.officer_id) << ','
+        output << csv_escape(item.shift_id) << ',' << csv_escape(item.shift_start) << ','
+               << csv_escape(item.shift_end) << ',' << csv_escape(item.officer_id) << ','
                << csv_escape(item.officer_name) << ',' << csv_escape(item.zone) << ','
                << csv_escape(item.role) << ',' << csv_escape(item.skill) << ','
                << item.priority << ',' << item.shift_hours << ',' << item.total_assigned_hours << '\n';
@@ -631,9 +707,10 @@ void write_assignments_csv(const std::string& path, const AllocationResult& resu
 
 void write_unfilled_csv(const std::string& path, const AllocationResult& result) {
     std::ostringstream output;
-    output << "shift_id,zone,role,skill,priority,remaining_count,reason\n";
+    output << "shift_id,shift_start,shift_end,zone,role,skill,priority,remaining_count,reason\n";
     for (const auto& item : result.unfilled) {
-        output << csv_escape(item.shift_id) << ',' << csv_escape(item.zone) << ','
+        output << csv_escape(item.shift_id) << ',' << csv_escape(item.shift_start) << ','
+               << csv_escape(item.shift_end) << ',' << csv_escape(item.zone) << ','
                << csv_escape(item.role) << ',' << csv_escape(item.skill) << ','
                << item.priority << ',' << item.remaining_count << ','
                << csv_escape(item.reason) << '\n';

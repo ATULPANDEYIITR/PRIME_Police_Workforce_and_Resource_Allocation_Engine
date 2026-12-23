@@ -25,9 +25,11 @@ prime::Officer officer(std::string id, std::string name, std::string role,
 }
 
 prime::Demand demand(std::string shift, std::string zone, std::string role,
-                     std::string skill, int count, int priority, double hours) {
+                     std::string skill, int count, int priority, double hours,
+                     std::string start = "2026-01-01T06:00",
+                     std::string end = "2026-01-01T14:00") {
     return prime::Demand{std::move(shift), std::move(zone), std::move(role),
-        std::move(skill), count, priority, hours};
+        std::move(skill), count, priority, hours, std::move(start), std::move(end)};
 }
 
 void test_role_skill_and_zone_matching() {
@@ -57,8 +59,10 @@ void test_capacity_across_shifts() {
     const std::vector<prime::Officer> officers{
         officer("A", "Alex", "Constable", {"traffic"}, "North", 8, 8)};
     const auto result = prime::allocate(officers, {
-        demand("DAY", "North", "Constable", "traffic", 1, 5, 6),
-        demand("NIGHT", "North", "Constable", "traffic", 1, 4, 6)});
+        demand("DAY", "North", "Constable", "traffic", 1, 5, 6,
+               "2026-01-01T06:00", "2026-01-01T14:00"),
+        demand("NIGHT", "North", "Constable", "traffic", 1, 4, 6,
+               "2026-01-01T14:00", "2026-01-01T22:00")});
     require(result.assignments.size() == 1, "cumulative hour cap must be enforced across shifts");
     require(result.unfilled.size() == 1, "the over-capacity shift must be reported");
 }
@@ -114,6 +118,47 @@ void test_priority_precedes_scarcity() {
     require(result.assignments.size() == 1 &&
             result.assignments.front().shift_id == "HIGH",
             "higher priority demand must be processed before a scarcer lower priority demand");
+}
+
+
+void test_overlapping_different_shifts_are_blocked() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
+    const auto result = prime::allocate(officers, {
+        demand("SHIFT-A", "North", "Constable", "traffic", 1, 5, 8,
+               "2026-01-01T06:00", "2026-01-01T14:00"),
+        demand("SHIFT-B", "North", "Constable", "traffic", 1, 4, 8,
+               "2026-01-01T12:00", "2026-01-01T20:00")});
+    require(result.assignments.size() == 1,
+            "an officer must not receive overlapping shifts with different IDs");
+    require(result.unfilled.size() == 1 &&
+            result.unfilled.front().reason.find("overlapping shift") != std::string::npos,
+            "overlapping shift shortage must be explained");
+}
+
+void test_adjacent_shifts_are_allowed() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
+    const auto result = prime::allocate(officers, {
+        demand("SHIFT-A", "North", "Constable", "traffic", 1, 5, 8,
+               "2026-01-01T06:00", "2026-01-01T14:00"),
+        demand("SHIFT-B", "North", "Constable", "traffic", 1, 4, 8,
+               "2026-01-01T14:00", "2026-01-01T22:00")});
+    require(result.assignments.size() == 2,
+            "back-to-back shifts with no time overlap should both be allowed");
+}
+
+void test_invalid_shift_date_rejected() {
+    bool rejected = false;
+    try {
+        (void)prime::allocate({
+            officer("A", "Alex", "Constable", {"traffic"}, "North", 8, 8)
+        }, {demand("BAD-DATE", "North", "Constable", "traffic", 1, 5, 8,
+                   "2026-02-30T06:00", "2026-02-30T14:00")});
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    require(rejected, "invalid calendar dates must be rejected by the allocation API");
 }
 
 void test_direct_input_validation_and_case_normalization() {
@@ -176,8 +221,8 @@ void test_csv_loading_and_quoted_names() {
     }
     {
         std::ofstream output(demand_path);
-        output << "shift_id,zone,role,skill,required_count,priority,shift_hours\n"
-               << "DAY,North,Constable,traffic,1,5,8\n";
+        output << "shift_id,shift_start,shift_end,zone,role,skill,required_count,priority,shift_hours\n"
+               << "DAY,2026-01-01T06:00,2026-01-01T14:00,North,Constable,traffic,1,5,8\n";
     }
     const auto officers = prime::load_officers_csv(officer_path.string());
     const auto demands = prime::load_demand_csv(demand_path.string());
@@ -227,7 +272,8 @@ void test_csv_formula_injection_and_overwrite_protection() {
         ("prime-output-" + std::to_string(unique) + ".csv");
     prime::AllocationResult result;
     result.assignments.push_back(prime::Assignment{
-        "DAY", "A", "=SUM(1,1)", "North", "Constable", "traffic", 5, 8.0, 8.0});
+        "DAY", "2026-01-01T06:00", "2026-01-01T14:00",
+        "A", "=SUM(1,1)", "North", "Constable", "traffic", 5, 8.0, 8.0});
     prime::write_assignments_csv(path.string(), result);
     {
         std::ifstream input(path);
@@ -250,6 +296,9 @@ int main() {
         test_role_skill_and_zone_matching();
         test_no_double_booking_in_same_shift();
         test_capacity_across_shifts();
+        test_overlapping_different_shifts_are_blocked();
+        test_adjacent_shifts_are_allowed();
+        test_invalid_shift_date_rejected();
         test_inactive_and_insufficient_officers();
         test_zone_and_role_wildcards();
         test_scarcity_order_preserves_specialists();

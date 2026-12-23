@@ -5,7 +5,7 @@
 - [x] Preserve the original project state on remote branch `backup-before-agent`.
 - [x] Implement the deterministic C++17 police workforce planning CLI.
 - [x] Validate officer and demand CSV schemas, values, numeric ranges, and duplicate identifiers.
-- [x] Match active officers by role, skill, zone, shift uniqueness, and hour limits.
+- [x] Match active officers by role, skill, zone, shift uniqueness, time-window overlap, and hour limits.
 - [x] Produce assignment and unfilled-demand reports without overwriting existing files.
 - [x] Add unit coverage for matching, capacity, conflicts, malformed CSV, formula injection, and output safety.
 - [x] Add a CLI smoke test that validates sample inputs, generates reports, checks row counts, and checks overwrite protection.

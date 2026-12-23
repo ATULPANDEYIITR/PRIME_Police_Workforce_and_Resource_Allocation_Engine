@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -24,10 +25,14 @@ struct Demand {
     int required_count{0};
     int priority{0};
     double shift_hours{0.0};
+    std::string shift_start;
+    std::string shift_end;
 };
 
 struct Assignment {
     std::string shift_id;
+    std::string shift_start;
+    std::string shift_end;
     std::string officer_id;
     std::string officer_name;
     std::string zone;
@@ -43,6 +48,8 @@ struct UnfilledDemand {
     std::string zone;
     std::string role;
     std::string skill;
+    std::string shift_start;
+    std::string shift_end;
     int priority{0};
     int remaining_count{0};
     std::string reason;
