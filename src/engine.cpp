@@ -11,6 +11,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 
 namespace prime {
@@ -232,19 +233,21 @@ std::vector<std::string> split_skills(const std::string& value) {
 }
 
 bool matches_skill(const Officer& officer, const std::string& skill) {
-    const std::string wanted = lower(skill);
-    return std::find(officer.skills.begin(), officer.skills.end(), "*") != officer.skills.end() ||
-           std::find(officer.skills.begin(), officer.skills.end(), wanted) != officer.skills.end();
+    const std::string wanted = lower(trim(skill));
+    return std::any_of(officer.skills.begin(), officer.skills.end(), [&](const std::string& item) {
+        const std::string normalized = lower(trim(item));
+        return normalized == "*" || normalized == wanted;
+    });
 }
 
 bool matches_role(const Officer& officer, const std::string& role) {
-    return lower(officer.role) == "*" || lower(officer.role) == "any" ||
-           lower(officer.role) == lower(role);
+    const std::string actual = lower(trim(officer.role));
+    return actual == "*" || actual == "any" || actual == lower(trim(role));
 }
 
 bool matches_zone(const Officer& officer, const std::string& zone) {
-    return officer.home_zone == "*" || lower(officer.home_zone) == "any" ||
-           lower(officer.home_zone) == lower(zone);
+    const std::string actual = lower(trim(officer.home_zone));
+    return actual == "*" || actual == "any" || actual == lower(trim(zone));
 }
 
 double capacity(const Officer& officer) {
@@ -255,6 +258,104 @@ bool eligible_for(const Officer& officer, const Demand& demand) {
     return officer.active && matches_role(officer, demand.role) &&
            matches_skill(officer, demand.skill) && matches_zone(officer, demand.zone) &&
            capacity(officer) + 1e-9 >= demand.shift_hours;
+}
+
+using OfficerIndex = std::unordered_map<std::string, std::vector<std::size_t>>;
+
+struct CandidateIndex {
+    OfficerIndex by_skill;
+    OfficerIndex by_role;
+    OfficerIndex by_zone;
+    std::vector<std::size_t> any_skill;
+    std::vector<std::size_t> any_role;
+    std::vector<std::size_t> any_zone;
+};
+
+struct CandidateSource {
+    const std::vector<std::size_t>* exact{nullptr};
+    const std::vector<std::size_t>* wildcard{nullptr};
+
+    std::size_t size() const {
+        return (exact == nullptr ? 0U : exact->size()) +
+               (wildcard == nullptr ? 0U : wildcard->size());
+    }
+};
+
+CandidateIndex build_candidate_index(const std::vector<Officer>& officers) {
+    CandidateIndex index;
+    for (std::size_t i = 0; i < officers.size(); ++i) {
+        const auto& officer = officers[i];
+        if (!officer.active) continue;
+
+        const std::string role = lower(trim(officer.role));
+        if (role == "*" || role == "any") {
+            index.any_role.push_back(i);
+        } else {
+            index.by_role[role].push_back(i);
+        }
+
+        const std::string zone = lower(trim(officer.home_zone));
+        if (zone == "*" || zone == "any") {
+            index.any_zone.push_back(i);
+        } else {
+            index.by_zone[zone].push_back(i);
+        }
+
+        std::vector<std::string> normalized_skills;
+        bool wildcard_skill = false;
+        for (const auto& skill : officer.skills) {
+            const std::string normalized = lower(trim(skill));
+            if (normalized == "*") {
+                wildcard_skill = true;
+                break;
+            }
+            if (!normalized.empty() &&
+                std::find(normalized_skills.begin(), normalized_skills.end(), normalized) ==
+                    normalized_skills.end()) {
+                normalized_skills.push_back(normalized);
+            }
+        }
+        if (wildcard_skill) {
+            index.any_skill.push_back(i);
+        } else {
+            for (const auto& skill : normalized_skills) {
+                index.by_skill[skill].push_back(i);
+            }
+        }
+    }
+    return index;
+}
+
+CandidateSource source_for(const OfficerIndex& exact_index,
+                           const std::vector<std::size_t>& wildcard_index,
+                           const std::string& key) {
+    static const std::vector<std::size_t> empty;
+    const auto found = exact_index.find(lower(trim(key)));
+    return CandidateSource{
+        found == exact_index.end() ? &empty : &found->second,
+        &wildcard_index
+    };
+}
+
+CandidateSource narrowest_source(const CandidateIndex& index, const Demand& demand) {
+    const CandidateSource skill = source_for(index.by_skill, index.any_skill, demand.skill);
+    const CandidateSource role = source_for(index.by_role, index.any_role, demand.role);
+    const CandidateSource zone = source_for(index.by_zone, index.any_zone, demand.zone);
+
+    const CandidateSource* selected = &skill;
+    if (role.size() < selected->size()) selected = &role;
+    if (zone.size() < selected->size()) selected = &zone;
+    return *selected;
+}
+
+template <typename Callback>
+void visit_candidates(const CandidateSource& source, Callback&& callback) {
+    if (source.exact != nullptr) {
+        for (const std::size_t index : *source.exact) callback(index);
+    }
+    if (source.wildcard != nullptr) {
+        for (const std::size_t index : *source.wildcard) callback(index);
+    }
 }
 
 std::string csv_escape(const std::string& value) {
@@ -379,20 +480,65 @@ AllocationResult allocate(const std::vector<Officer>& officers,
     AllocationResult result;
     if (officers.empty()) throw std::invalid_argument("at least one officer is required");
     if (demands.empty()) throw std::invalid_argument("at least one demand row is required");
+    if (officers.size() > 100000) {
+        throw std::invalid_argument("more than 100,000 officers are not supported");
+    }
+    if (demands.size() > 100000) {
+        throw std::invalid_argument("more than 100,000 demand rows are not supported");
+    }
 
-    std::vector<std::size_t> order(demands.size());
-    std::vector<std::size_t> options(demands.size(), 0);
+    std::set<std::string> officer_ids;
+    for (std::size_t i = 0; i < officers.size(); ++i) {
+        const auto& officer = officers[i];
+        if (trim(officer.id).empty() || trim(officer.name).empty() ||
+            trim(officer.role).empty() || trim(officer.home_zone).empty()) {
+            throw std::invalid_argument("officer at index " + std::to_string(i) +
+                                        " has an empty required field");
+        }
+        if (!officer_ids.insert(trim(officer.id)).second) {
+            throw std::invalid_argument("duplicate officer id: " + trim(officer.id));
+        }
+        if (!std::isfinite(officer.available_hours) || officer.available_hours < 0.0 ||
+            !std::isfinite(officer.max_hours) || officer.max_hours < 0.0) {
+            throw std::invalid_argument("officer " + officer.id +
+                                        " has invalid available_hours or max_hours");
+        }
+        const bool has_skill = std::any_of(
+            officer.skills.begin(), officer.skills.end(),
+            [](const std::string& skill) { return !trim(skill).empty(); });
+        if (!has_skill) {
+            throw std::invalid_argument("officer " + officer.id + " must have at least one skill");
+        }
+    }
+
+    long long total_slots = 0;
     for (std::size_t i = 0; i < demands.size(); ++i) {
         const auto& demand = demands[i];
         if (demand.required_count <= 0 || demand.priority < 1 || demand.priority > 5 ||
             !std::isfinite(demand.shift_hours) || demand.shift_hours <= 0.0 ||
-            demand.shift_id.empty() || demand.zone.empty() || demand.role.empty() || demand.skill.empty()) {
+            trim(demand.shift_id).empty() || trim(demand.zone).empty() ||
+            trim(demand.role).empty() || trim(demand.skill).empty()) {
             throw std::invalid_argument("invalid demand at index " + std::to_string(i));
         }
-        order[i] = i;
-        for (const auto& officer : officers) {
-            if (eligible_for(officer, demand)) ++options[i];
+        total_slots += demand.required_count;
+        if (total_slots > 100000) {
+            throw std::invalid_argument("total required_count exceeds the 100,000-slot safety limit");
         }
+    }
+
+    const CandidateIndex candidate_index = build_candidate_index(officers);
+    std::vector<std::size_t> order(demands.size());
+    std::vector<std::size_t> options(demands.size(), 0);
+    std::vector<CandidateSource> sources(demands.size());
+
+    for (std::size_t i = 0; i < demands.size(); ++i) {
+        order[i] = i;
+        sources[i] = narrowest_source(candidate_index, demands[i]);
+        visit_candidates(sources[i], [&](std::size_t officer_index) {
+            if (eligible_for(officers[officer_index], demands[i])) {
+                ++options[i];
+            }
+        });
     }
 
     std::stable_sort(order.begin(), order.end(), [&](std::size_t left, std::size_t right) {
@@ -415,27 +561,30 @@ AllocationResult allocate(const std::vector<Officer>& officers,
             std::size_t best = officers.size();
             std::tuple<int, double, std::size_t, std::string> best_score;
 
-            for (std::size_t officer_index = 0; officer_index < officers.size(); ++officer_index) {
+            visit_candidates(sources[demand_index], [&](std::size_t officer_index) {
                 const auto& officer = officers[officer_index];
-                if (!eligible_for(officer, demand)) continue;
-                if (assigned_shifts[officer_index].count(demand.shift_id) != 0) continue;
+                if (!eligible_for(officer, demand)) return;
+                if (assigned_shifts[officer_index].count(trim(demand.shift_id)) != 0) return;
+
                 const double limit = capacity(officer);
                 const double projected = assigned_hours[officer_index] + demand.shift_hours;
-                if (projected > limit + 1e-9) continue;
-                const int zone_penalty = lower(officer.home_zone) == lower(demand.zone) ? 0 : 1;
-                const auto score = std::make_tuple(zone_penalty, projected / limit,
-                                                   assignment_counts[officer_index], officer.id);
+                if (projected > limit + 1e-9) return;
+
+                const int zone_penalty =
+                    lower(trim(officer.home_zone)) == lower(trim(demand.zone)) ? 0 : 1;
+                const auto score = std::make_tuple(
+                    zone_penalty, projected / limit, assignment_counts[officer_index], officer.id);
                 if (best == officers.size() || score < best_score) {
                     best = officer_index;
                     best_score = score;
                 }
-            }
+            });
 
             if (best == officers.size()) continue;
             const auto& officer = officers[best];
             assigned_hours[best] += demand.shift_hours;
             ++assignment_counts[best];
-            assigned_shifts[best].insert(demand.shift_id);
+            assigned_shifts[best].insert(trim(demand.shift_id));
             ++filled[demand_index];
             result.assignments.push_back(Assignment{
                 demand.shift_id, officer.id, officer.name, demand.zone, demand.role,
