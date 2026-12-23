@@ -1,0 +1,142 @@
+#include "prime/engine.hpp"
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+void require(bool condition, const std::string& message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+prime::Officer officer(std::string id, std::string name, std::string role,
+                       std::vector<std::string> skills, std::string zone,
+                       double available, double maximum, bool active = true) {
+    return prime::Officer{std::move(id), std::move(name), std::move(role),
+        std::move(skills), std::move(zone), available, maximum, active};
+}
+
+prime::Demand demand(std::string shift, std::string zone, std::string role,
+                     std::string skill, int count, int priority, double hours) {
+    return prime::Demand{std::move(shift), std::move(zone), std::move(role),
+        std::move(skill), count, priority, hours};
+}
+
+void test_role_skill_and_zone_matching() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 8, 8),
+        officer("B", "Blair", "Constable", {"patrol"}, "North", 8, 8),
+        officer("C", "Casey", "Sergeant", {"traffic"}, "North", 8, 8),
+        officer("D", "Drew", "Constable", {"traffic"}, "South", 8, 8)};
+    const auto result = prime::allocate(officers,
+        {demand("DAY", "North", "Constable", "traffic", 1, 5, 8)});
+    require(result.assignments.size() == 1, "one eligible officer should be allocated");
+    require(result.assignments.front().officer_id == "A", "exact zone, role and skill should match");
+}
+
+void test_no_double_booking_in_same_shift() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic", "patrol"}, "North", 16, 40)};
+    const auto result = prime::allocate(officers, {
+        demand("DAY", "North", "Constable", "traffic", 1, 5, 8),
+        demand("DAY", "North", "Constable", "patrol", 1, 5, 8)});
+    require(result.assignments.size() == 1, "an officer must not receive two assignments in one shift");
+    require(result.unfilled.size() == 1 && result.unfilled.front().remaining_count == 1,
+            "conflicting demand must be reported as unfilled");
+}
+
+void test_capacity_across_shifts() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 8, 8)};
+    const auto result = prime::allocate(officers, {
+        demand("DAY", "North", "Constable", "traffic", 1, 5, 6),
+        demand("NIGHT", "North", "Constable", "traffic", 1, 4, 6)});
+    require(result.assignments.size() == 1, "cumulative hour cap must be enforced across shifts");
+    require(result.unfilled.size() == 1, "the over-capacity shift must be reported");
+}
+
+void test_inactive_and_insufficient_officers() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 12, 12, false),
+        officer("B", "Blair", "Constable", {"traffic"}, "North", 2, 8, true)};
+    const auto result = prime::allocate(officers,
+        {demand("DAY", "North", "Constable", "traffic", 1, 5, 6)});
+    require(result.assignments.empty(), "inactive and unavailable officers must not be assigned");
+    require(result.unfilled.size() == 1, "unfilled staffing must be explicit");
+    require(result.unfilled.front().reason.find("No active officer") != std::string::npos,
+            "reason should explain that no fully eligible officer exists");
+}
+
+void test_zone_and_role_wildcards() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "*", {"*"}, "*", 10, 10)};
+    const auto result = prime::allocate(officers,
+        {demand("DAY", "Central", "Sergeant", "command", 1, 3, 4)});
+    require(result.assignments.size() == 1, "explicit wildcard roster values should be supported");
+}
+
+void test_csv_loading_and_quoted_names() {
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory = std::filesystem::temp_directory_path() /
+        ("prime-test-" + std::to_string(unique));
+    std::filesystem::create_directories(directory);
+    const auto officer_path = directory / "officers.csv";
+    const auto demand_path = directory / "demand.csv";
+    {
+        std::ofstream output(officer_path);
+        output << "id,name,role,skills,home_zone,available_hours,max_hours,active\n"
+               << "A,\"Morgan, Alex\",Constable,traffic|patrol,North,8,8,true\n";
+    }
+    {
+        std::ofstream output(demand_path);
+        output << "shift_id,zone,role,skill,required_count,priority,shift_hours\n"
+               << "DAY,North,Constable,traffic,1,5,8\n";
+    }
+    const auto officers = prime::load_officers_csv(officer_path.string());
+    const auto demands = prime::load_demand_csv(demand_path.string());
+    require(officers.size() == 1 && officers.front().name == "Morgan, Alex",
+            "quoted comma in name must be parsed");
+    require(demands.size() == 1, "valid demand CSV must load");
+    std::filesystem::remove_all(directory);
+}
+
+void test_duplicate_officer_ids_rejected() {
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto path = std::filesystem::temp_directory_path() /
+        ("prime-duplicate-" + std::to_string(unique) + ".csv");
+    {
+        std::ofstream output(path);
+        output << "id,name,role,skills,home_zone,available_hours,max_hours,active\n"
+               << "A,Alex,Constable,traffic,North,8,8,true\n"
+               << "A,Blair,Constable,traffic,North,8,8,true\n";
+    }
+    bool rejected = false;
+    try { (void)prime::load_officers_csv(path.string()); }
+    catch (const std::runtime_error&) { rejected = true; }
+    std::filesystem::remove(path);
+    require(rejected, "duplicate officer identifiers must fail validation");
+}
+
+}  // namespace
+
+int main() {
+    try {
+        test_role_skill_and_zone_matching();
+        test_no_double_booking_in_same_shift();
+        test_capacity_across_shifts();
+        test_inactive_and_insufficient_officers();
+        test_zone_and_role_wildcards();
+        test_csv_loading_and_quoted_names();
+        test_duplicate_officer_ids_rejected();
+        std::cout << "All PRIME tests passed.\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "Test failure: " << error.what() << '\n';
+        return 1;
+    }
+}

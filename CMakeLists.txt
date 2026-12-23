@@ -1,8 +1,32 @@
 cmake_minimum_required(VERSION 3.20)
-
-project(PRIME_Police_Workforce_and_Resource_Allocation_Engine)
+project(PRIME VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(main main.cpp)
+add_library(prime_engine src/engine.cpp)
+target_include_directories(prime_engine PUBLIC include)
+
+add_executable(prime src/main.cpp)
+target_link_libraries(prime PRIVATE prime_engine)
+
+if(MSVC)
+    target_compile_options(prime_engine PRIVATE /W4 /permissive-)
+    target_compile_options(prime PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(prime_engine PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(prime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(prime_tests tests/test_engine.cpp)
+    target_link_libraries(prime_tests PRIVATE prime_engine)
+    if(MSVC)
+        target_compile_options(prime_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(prime_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+    add_test(NAME prime_unit_tests COMMAND prime_tests)
+endif()
