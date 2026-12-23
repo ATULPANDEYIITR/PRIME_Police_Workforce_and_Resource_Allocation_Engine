@@ -20,6 +20,7 @@
 - Added four regression tests for short turnarounds, exact rest thresholds, reverse chronological priority, and invalid rest values; extended CLI smoke coverage for accepted and rejected rest settings.
 - Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.
 - Added Ubuntu, Windows, and macOS GitHub Actions CI plus weekly GitHub Actions Dependabot updates.
+- Configured CI to cancel superseded runs for the same ref and stop jobs after 20 minutes.
 - Fixed the CMake smoke-test variable handling and a Windows temporary-file cleanup issue found by remote CI.
 - Upgraded `actions/checkout` to `v7`, which uses the Node 24 runtime.
 - Pushed all changes directly to `main` using fast-forward updates and Conventional Commit messages.

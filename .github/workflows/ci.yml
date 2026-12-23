@@ -10,10 +10,16 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest run for each branch or pull-request ref.
+concurrency:
+  group: prime-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     name: Build and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

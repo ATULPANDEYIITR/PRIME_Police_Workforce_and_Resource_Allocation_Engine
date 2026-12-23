@@ -6,6 +6,7 @@
 - Validate direct engine API inputs and reject CSV rows with inconsistent field counts.
 - Add an optional inter-shift rest buffer with symmetric interval checks and CLI/API validation.
 - Test minimum-rest enforcement for short turnarounds, exact thresholds, reverse scheduling order, and invalid values.
+- Cancel superseded CI runs on the same ref and cap each platform job at 20 minutes.
 - Add regression coverage for specialist preservation, priority ordering, case normalization, and invalid direct inputs.
 
 - Replace the initialization stub with a CSV-driven C++17 workforce allocation planner.
