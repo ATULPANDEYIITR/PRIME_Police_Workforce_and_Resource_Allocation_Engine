@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -636,7 +637,7 @@ AllocationResult allocate(const std::vector<Officer>& officers,
     std::vector<double> assigned_hours(officers.size(), 0.0);
     std::vector<std::size_t> assignment_counts(officers.size(), 0);
     std::vector<std::set<std::string>> assigned_shifts(officers.size());
-    std::vector<std::vector<std::pair<std::int64_t, std::int64_t>>> assigned_windows(officers.size());
+    std::vector<std::map<std::int64_t, std::int64_t>> assigned_windows(officers.size());
     std::vector<int> filled(demands.size(), 0);
 
     for (const std::size_t demand_index : order) {
@@ -650,10 +651,11 @@ AllocationResult allocate(const std::vector<Officer>& officers,
                 if (!eligible_for(officer, demand)) return;
                 if (assigned_shifts[officer_index].count(trim(demand.shift_id)) != 0) return;
                 const auto [start, end] = demand_windows[demand_index];
-                const bool overlaps = std::any_of(
-                    assigned_windows[officer_index].begin(), assigned_windows[officer_index].end(),
-                    [&](const auto& window) { return start < window.second && window.first < end; });
-                if (overlaps) return;
+                const auto& officer_windows = assigned_windows[officer_index];
+                const auto next_window = officer_windows.lower_bound(start);
+                if (next_window != officer_windows.end() && next_window->first < end) return;
+                if (next_window != officer_windows.begin() &&
+                    std::prev(next_window)->second > start) return;
 
                 const double limit = capacity(officer);
                 const double projected = assigned_hours[officer_index] + demand.shift_hours;
@@ -674,7 +676,8 @@ AllocationResult allocate(const std::vector<Officer>& officers,
             assigned_hours[best] += demand.shift_hours;
             ++assignment_counts[best];
             assigned_shifts[best].insert(trim(demand.shift_id));
-            assigned_windows[best].push_back(demand_windows[demand_index]);
+            assigned_windows[best].emplace(demand_windows[demand_index].first,
+                                           demand_windows[demand_index].second);
             ++filled[demand_index];
             result.assignments.push_back(Assignment{
                 demand.shift_id, demand.shift_start, demand.shift_end, officer.id, officer.name,

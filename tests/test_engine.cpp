@@ -125,9 +125,9 @@ void test_overlapping_different_shifts_are_blocked() {
     const std::vector<prime::Officer> officers{
         officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
     const auto result = prime::allocate(officers, {
-        demand("SHIFT-A", "North", "Constable", "traffic", 1, 5, 8,
+        demand("SHIFT-A", "North", "Constable", "traffic", 1, 4, 8,
                "2026-01-01T06:00", "2026-01-01T14:00"),
-        demand("SHIFT-B", "North", "Constable", "traffic", 1, 4, 8,
+        demand("SHIFT-B", "North", "Constable", "traffic", 1, 5, 8,
                "2026-01-01T12:00", "2026-01-01T20:00")});
     require(result.assignments.size() == 1,
             "an officer must not receive overlapping shifts with different IDs");
