@@ -11,6 +11,8 @@
 - [x] Add a CLI smoke test that validates sample inputs, generates reports, checks row counts, and checks overwrite protection.
 - [x] Document setup, usage, inputs, outputs, algorithm, safety boundaries, architecture, and troubleshooting.
 - [x] Add cross-platform GitHub Actions CI and weekly Dependabot updates.
+- [x] Add CMake installation targets for the CLI, engine library, and public header.
+- [x] Prevent output-file collisions where different path spellings normalize to the same destination.
 - [x] Run the documented build, test, and sample CLI flow on clean GitHub Actions checkouts.
 - [x] Verify the latest remote Ubuntu and Windows jobs.
 - [ ] Verify the remote macOS job; it remains queued in the latest run.

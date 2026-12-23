@@ -8,7 +8,8 @@
 - Replaced the initialization stub with the C++17 workforce allocation engine and CLI.
 - Indexed officers by role, skill, and zone; each demand now scans the narrowest candidate group rather than the full roster.
 - Added direct API validation for duplicate IDs, finite/non-negative hour limits, required fields, and skills; matching is case-insensitive.
-- Added strict CSV row-width validation and regression tests for specialist preservation and priority ordering.
+- Added strict CSV row-width validation and regression tests for specialist preservation, priority ordering, and direct API validation.
+- Added CMake install targets and CI install verification; normalized output paths to prevent alias collisions.
 - Added officer and demand CSV validation, deterministic matching, shift conflict prevention, cumulative hour limits, unfilled-demand reasons, formula-injection mitigation, and safe output handling.
 - Added seven original allocation/input tests, two additional safety tests, and an end-to-end CLI smoke test.
 - Added fictional sample CSV files, README, algorithm documentation, PLAN.md, CHANGELOG.md, .env.example, and .gitignore.

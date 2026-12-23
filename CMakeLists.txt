@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+include(GNUInstallDirs)
+
 add_library(prime_engine src/engine.cpp)
 target_include_directories(prime_engine PUBLIC include)
 
@@ -35,3 +37,9 @@ if(BUILD_TESTING)
         "-DTEST_OUTPUT_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/cli-smoke"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.cmake")
 endif()
+
+install(TARGETS prime prime_engine
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

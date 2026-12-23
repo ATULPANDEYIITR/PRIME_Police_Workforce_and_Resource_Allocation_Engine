@@ -33,6 +33,16 @@ cmake --build build --config Release
 
 The executable is `build/prime` on Linux/macOS and `build/Release/prime.exe` with a Visual Studio multi-configuration generator on Windows. For a single-configuration Windows generator, it is usually `build/prime.exe`.
 
+## Install
+
+Install the CLI, engine library, and public header into a local prefix:
+
+```bash
+cmake --install build --prefix install
+```
+
+The executable is placed under `install/bin` (or the platform's configured runtime directory). The library and `prime/engine.hpp` header are installed for downstream C++ integrations. This is a local installation step; it does not publish or deploy the application to a server.
+
 ## Validate inputs
 
 ```bash

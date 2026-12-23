@@ -64,4 +64,18 @@ if(OVERWRITE_RESULT EQUAL 0)
     message(FATAL_ERROR "PRIME unexpectedly overwrote an existing allocation report")
 endif()
 
-message(STATUS "PRIME CLI validation, allocation, report contents, and overwrite guard passed")
+set(ALIAS_OUTPUT "${TEST_OUTPUT_DIRECTORY}/alias.csv")
+execute_process(
+    COMMAND "${PRIME_EXECUTABLE}" allocate
+        --officers "${SOURCE_DIRECTORY}/data/sample_officers.csv"
+        --demand "${SOURCE_DIRECTORY}/data/sample_demand.csv"
+        --output "${ALIAS_OUTPUT}"
+        --unfilled-output "${TEST_OUTPUT_DIRECTORY}/./alias.csv"
+    RESULT_VARIABLE ALIAS_RESULT
+    OUTPUT_QUIET
+    ERROR_QUIET)
+if(ALIAS_RESULT EQUAL 0 OR EXISTS "${ALIAS_OUTPUT}")
+    message(FATAL_ERROR "PRIME accepted two output paths that normalize to the same file")
+endif()
+
+message(STATUS "PRIME CLI validation, allocation, report contents, overwrite, and path-alias guards passed")

@@ -81,7 +81,11 @@ int main(int argc, char** argv) {
             ? options.at("--output") : "allocation.csv";
         const std::string unfilled_path = options.count("--unfilled-output")
             ? options.at("--unfilled-output") : "unfilled.csv";
-        if (std::filesystem::absolute(assignments_path) == std::filesystem::absolute(unfilled_path)) {
+        const auto normalized_assignments =
+            std::filesystem::absolute(assignments_path).lexically_normal();
+        const auto normalized_unfilled =
+            std::filesystem::absolute(unfilled_path).lexically_normal();
+        if (normalized_assignments == normalized_unfilled) {
             throw std::invalid_argument("assignment and unfilled outputs must use different paths");
         }
         if (std::filesystem::exists(assignments_path) || std::filesystem::exists(unfilled_path)) {

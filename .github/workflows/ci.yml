@@ -30,3 +30,6 @@ jobs:
 
       - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Verify installation
+        run: cmake --install build --config Release --prefix install
