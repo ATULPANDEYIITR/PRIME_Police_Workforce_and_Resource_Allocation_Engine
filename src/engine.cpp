@@ -543,6 +543,11 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
                                         "priority", path, line, 1, 5);
         demand.shift_hours = parse_hours(required_cell(row, columns, "shift_hours", path, line),
                                          "shift_hours", path, line, false);
+        const double window_hours = static_cast<double>(parsed_end - parsed_start) / 60.0;
+        if (demand.shift_hours > window_hours + 1e-9) {
+            throw std::runtime_error(path + ": line " + std::to_string(line) +
+                                     ": shift_hours cannot exceed the shift time window");
+        }
         total_slots += demand.required_count;
         if (total_slots > 100000) throw std::runtime_error(path + ": total required_count exceeds the 100,000-slot safety limit");
         demands.push_back(std::move(demand));
@@ -601,6 +606,11 @@ AllocationResult allocate(const std::vector<Officer>& officers,
         const std::int64_t end = parse_datetime_minutes(demand.shift_end, "shift_end");
         if (end <= start) {
             throw std::invalid_argument("shift_end must be later than shift_start for demand " +
+                                        demand.shift_id);
+        }
+        const double window_hours = static_cast<double>(end - start) / 60.0;
+        if (demand.shift_hours > window_hours + 1e-9) {
+            throw std::invalid_argument("shift_hours cannot exceed the shift time window for demand " +
                                         demand.shift_id);
         }
         demand_windows[i] = {start, end};

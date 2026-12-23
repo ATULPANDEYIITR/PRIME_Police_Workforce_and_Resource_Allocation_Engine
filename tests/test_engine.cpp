@@ -161,6 +161,20 @@ void test_invalid_shift_date_rejected() {
     require(rejected, "invalid calendar dates must be rejected by the allocation API");
 }
 
+void test_shift_workload_cannot_exceed_time_window() {
+    bool rejected = false;
+    try {
+        (void)prime::allocate({
+            officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)
+        }, {demand("TOO-LONG", "North", "Constable", "traffic", 1, 5, 9,
+                   "2026-01-01T06:00", "2026-01-01T14:00")});
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    require(rejected, "workload hours must not exceed the shift's elapsed time window");
+}
+
+
 void test_direct_input_validation_and_case_normalization() {
     bool duplicate_rejected = false;
     try {
@@ -302,6 +316,7 @@ int main() {
         test_overlapping_different_shifts_are_blocked();
         test_adjacent_shifts_are_allowed();
         test_invalid_shift_date_rejected();
+        test_shift_workload_cannot_exceed_time_window();
         test_inactive_and_insufficient_officers();
         test_zone_and_role_wildcards();
         test_scarcity_order_preserves_specialists();

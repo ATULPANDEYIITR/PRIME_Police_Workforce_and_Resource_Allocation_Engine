@@ -8,7 +8,7 @@ An officer record defines a unique roster ID, role, skills, preferred zone, avai
 
 An officer is eligible for a demand row only when the officer is active, the role matches (or the roster role is `*`/`any`), the required skill is present (or the roster skill list contains `*`), the home zone matches (or is `*`/`any`), and the lower of available and maximum hours can cover the assignment. Role, skill, and zone matching ignore letter case.
 
-Shift timestamps use `YYYY-MM-DDTHH:MM` local wall-clock format. The calendar date and time are validated, and shift end must be later than shift start. Use one timezone throughout an input plan; timezone offsets and automatic daylight-saving adjustments are not supported.
+Shift timestamps use `YYYY-MM-DDTHH:MM` local wall-clock format. The calendar date and time are validated, shift end must be later than shift start, and workload hours cannot exceed the elapsed shift window. Use one timezone throughout an input plan; timezone offsets and automatic daylight-saving adjustments are not supported.
 
 The public allocation interface also validates roster identifiers, required text fields, non-negative finite hour limits, and non-empty skill sets. CSV rows must contain exactly the same number of fields as the header.
 

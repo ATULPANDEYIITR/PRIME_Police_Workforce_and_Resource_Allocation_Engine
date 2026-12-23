@@ -100,7 +100,7 @@ Required columns, in any order:
 | `skill` | Required skill | Required |
 | `required_count` | Number of officers needed | Integer from 1 to 100,000 |
 | `priority` | Demand priority; 5 is highest and 1 is lowest | Integer from 1 to 5 |
-| `shift_hours` | Workload hours consumed by the assignment; it may be shorter than the wall-clock shift span | Finite positive number |
+| `shift_hours` | Workload hours consumed by the assignment; it may be shorter than the wall-clock shift span | Finite positive number, no greater than the shift window |
 
 Fields containing commas, quotes, or line breaks should use standard CSV quoting. Skill lists use `|` within one CSV field. Wildcards are supported only where explicitly documented above.
 
