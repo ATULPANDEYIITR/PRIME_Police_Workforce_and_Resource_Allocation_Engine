@@ -140,7 +140,8 @@ No environment variables, API keys, network access, external services, or secret
 - **A CSV column is missing:** compare the header with the required columns listed above; column order is flexible.
 - **A row is rejected:** the error reports the file and line. Check empty required values, invalid numbers, duplicate officer IDs, active flags, and CSV quoting.
 - **Some demand is unfilled:** inspect `unfilled.csv`. Check the role, skill, zone, active flag, hours, same-shift constraints, configured rest interval, and time-window overlaps. Do not relax roster checks merely to force full coverage.
-- **The output already exists:** PRIME does not overwrite report files. Select a new output path or archive the earlier report.\n- **Atomic report publication is unavailable:** use an output filesystem that supports hard links. PRIME fails safely when it cannot publish without replacement.
+- **The output already exists:** PRIME does not overwrite report files. Select a new output path or archive the earlier report.
+- **Atomic report publication is unavailable:** use an output filesystem that supports hard links. PRIME fails safely when it cannot publish without replacement.
 - **No allocation file was produced:** check the console error and ensure the destination directory exists and is writable.
 
 ## License
