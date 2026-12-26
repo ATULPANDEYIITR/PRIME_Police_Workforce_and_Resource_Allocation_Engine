@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -118,6 +119,20 @@ def test_end_to_end_plan_validation_allocation_and_download(application_client):
     assert metrics == {"plans": 1, "completed_runs": 1, "assigned_slots": 5, "unfilled_slots": 0}
     detail = client.get("/api/v1/plans/" + plan["id"]).json()
     assert len(detail["runs"]) == 1
+
+
+def test_scenario_storage_permissions_are_private(application_client):
+    client, settings = application_client
+    csrf = sign_in(client)
+    plan = create_sample_plan(client, csrf)
+    scenario_dir = settings.data_dir / "plans" / plan["id"]
+    officers = scenario_dir / "input" / "officers.csv"
+    if os.name == "posix":
+        assert stat.S_IMODE(settings.data_dir.stat().st_mode) == 0o700
+        assert stat.S_IMODE((settings.data_dir / "plans").stat().st_mode) == 0o700
+        assert stat.S_IMODE(scenario_dir.stat().st_mode) == 0o700
+        assert stat.S_IMODE(settings.database_path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(officers.stat().st_mode) == 0o600
 
 
 def test_csrf_rbac_and_account_disable_revokes_sessions(application_client):
