@@ -239,6 +239,20 @@ def test_invalid_roster_is_not_saved(application_client):
     assert client.get("/api/v1/plans").json()["items"] == []
 
 
+def test_non_utf8_upload_is_rejected(application_client):
+    client, _ = application_client
+    csrf = sign_in(client)
+    files = sample_files()
+    files["officers_file"] = ("roster.csv", b"\\xff\\xfe\\xfa", "text/csv")
+    response = client.post(
+        "/api/v1/plans", data={"name": "Invalid encoding"}, files=files,
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 422
+    assert "UTF-8" in response.text
+    assert client.get("/api/v1/plans").json()["items"] == []
+
+
 def test_login_rate_limit_is_persisted(application_client):
     client, _ = application_client
     for _ in range(5):
