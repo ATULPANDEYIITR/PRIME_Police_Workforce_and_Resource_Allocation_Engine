@@ -18,6 +18,10 @@ PRIME builds lookup indexes for role, skill, and zone, including separate wildca
 
 For each position, PRIME selects the eligible officer with the best tuple: exact-zone preference, projected workload utilization, previous assignment count, and roster ID. A selected officer is not eligible for another position with the same shift ID. An officer is also rejected when the proposed interval overlaps an assigned interval or when the gap to the nearest assigned interval is shorter than the optional `minimum_rest_hours` argument to the public API (or CLI flag `--minimum-rest-hours`). The default is zero hours. The same gap rule is applied before and after an existing assignment, so priority ordering cannot bypass it. A gap equal to the configured minimum is accepted. Cumulative workload hours cannot exceed the officer's effective cap, which is the lower of available and maximum hours.
 
+## Report publication safety
+
+Each output is written to a uniquely reserved staging directory adjacent to its destination. The completed file is published by creating a hard link at the destination path. Hard-link creation is atomic and fails when the destination already exists, avoiding the overwrite behavior that a POSIX rename can have after a separate existence check. Staging and destination remain on the same filesystem. If hard links are unsupported or publication fails, PRIME reports the error and does not use an overwrite-capable fallback. Assignment and shortage reports are published separately; this is not a filesystem transaction spanning both files.
+
 ## Shortages
 
 Every partially or fully unfilled demand row is reported with the number of remaining positions and an explanation. No inactive, unqualified, over-capacity, same-shift-conflicted, or overlapping officer is force-assigned to conceal a shortage.
