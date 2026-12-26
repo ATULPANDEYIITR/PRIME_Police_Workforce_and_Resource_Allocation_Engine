@@ -13,7 +13,7 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 - No duplicate assignment to the same shift, no overlapping time windows, and no assignment beyond the lower of available and maximum hours.
 - Optional, configurable minimum rest between an officer's assigned shifts, disabled by default.
 - Separate outputs for filled assignments and unfilled demand, including a reason for each shortage.
-- Safe output creation that refuses to overwrite an existing file.
+- Atomic no-clobber report publication; existing destinations are never replaced, including when multiple processes target the same path. The output filesystem must support hard links.
 - Candidate indexes that narrow each demand to the smallest role, skill, or zone group.
 - CMake build, CTest unit and CLI smoke tests, and cross-platform GitHub Actions CI.
 
@@ -62,7 +62,7 @@ On Windows, use `build\\Release\\prime.exe` or `build\\prime.exe` as appropriate
   --unfilled-output unfilled.csv
 ```
 
-Both output files must not already exist. Choose new paths or move previous reports before running again. The command exits successfully when the plan is generated, including when some demand remains unfilled; inspect `unfilled.csv` and the console summary before using the result.
+Both output files must not already exist. Choose new paths or move previous reports before running again. PRIME stages each report in a uniquely reserved temporary directory and publishes it with an atomic hard-link operation, so a destination created concurrently is not replaced. If the output filesystem does not support hard links, publication fails safely rather than falling back to an overwrite-capable operation. The two reports are published separately, not as one cross-file transaction. The command exits successfully when the plan is generated, including when some demand remains unfilled; inspect `unfilled.csv` and the console summary before using the result.
 
 Use the optional `--minimum-rest-hours HOURS` flag to require a minimum rest gap between every pair of shifts assigned to the same officer. It accepts a finite, non-negative number of hours and defaults to `0` (no additional rest buffer). The rule is checked in both time directions, regardless of demand priority. Set this value only from an approved agency policy; it is not a legal recommendation or a complete fatigue-management model.
 
@@ -140,7 +140,7 @@ No environment variables, API keys, network access, external services, or secret
 - **A CSV column is missing:** compare the header with the required columns listed above; column order is flexible.
 - **A row is rejected:** the error reports the file and line. Check empty required values, invalid numbers, duplicate officer IDs, active flags, and CSV quoting.
 - **Some demand is unfilled:** inspect `unfilled.csv`. Check the role, skill, zone, active flag, hours, same-shift constraints, configured rest interval, and time-window overlaps. Do not relax roster checks merely to force full coverage.
-- **The output already exists:** PRIME does not overwrite report files. Select a new output path or archive the earlier report.
+- **The output already exists:** PRIME does not overwrite report files. Select a new output path or archive the earlier report.\n- **Atomic report publication is unavailable:** use an output filesystem that supports hard links. PRIME fails safely when it cannot publish without replacement.
 - **No allocation file was produced:** check the console error and ensure the destination directory exists and is writable.
 
 ## License
