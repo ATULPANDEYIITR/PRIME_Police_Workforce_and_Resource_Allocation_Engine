@@ -401,18 +401,29 @@ void test_csv_formula_injection_and_overwrite_protection() {
         "DAY", "2026-01-01T06:00", "2026-01-01T14:00",
         "A", "=SUM(1,1)", "North", "Constable", "traffic", 5, 8.0, 8.0});
     prime::write_assignments_csv(path.string(), result);
+
+    std::string original_content;
     {
         std::ifstream input(path);
-        const std::string content((std::istreambuf_iterator<char>(input)),
-                                  std::istreambuf_iterator<char>());
-        require(content.find("'=SUM(1,1)") != std::string::npos,
+        original_content.assign(std::istreambuf_iterator<char>(input),
+                                std::istreambuf_iterator<char>());
+        require(original_content.find("'=SUM(1,1)") != std::string::npos,
                 "spreadsheet formula-like text must be neutralized in CSV exports");
     }
+
     bool overwrite_rejected = false;
     try { prime::write_assignments_csv(path.string(), result); }
     catch (const std::runtime_error&) { overwrite_rejected = true; }
-    std::filesystem::remove(path);
     require(overwrite_rejected, "existing report files must not be overwritten");
+
+    {
+        std::ifstream input(path);
+        const std::string preserved_content(std::istreambuf_iterator<char>(input),
+                                            std::istreambuf_iterator<char>());
+        require(preserved_content == original_content,
+                "a rejected report write must preserve the existing file byte-for-byte");
+    }
+    std::filesystem::remove(path);
 }
 
 }  // namespace
