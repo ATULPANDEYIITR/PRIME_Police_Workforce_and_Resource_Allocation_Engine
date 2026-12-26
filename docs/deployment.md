@@ -71,6 +71,7 @@ The container uses a multi-stage build. The C++ compiler and CMake are used in t
 | `PRIME_MAX_UPLOAD_BYTES` | No | 26214400 | Per-file upload ceiling; 1 KiB-100 MiB |
 | `PRIME_SESSION_TTL_SECONDS` | No | 28800 | Session lifetime; 5 minutes-24 hours |
 | `PRIME_ALLOCATION_TIMEOUT_SECONDS` | No | 180 | Allocation process timeout; 5-1800 seconds |
+| `PRIME_MAX_CONCURRENT_ENGINE_PROCESSES` | No | 2 | Maximum simultaneous native processes; 1-8 |
 
 For local HTTP development only, set `PRIME_SECURE_COOKIE=false`. Never disable secure cookies on an HTTPS deployment.
 
@@ -150,6 +151,8 @@ The registry workflow is a release-delivery mechanism, not a hosting service. It
 - SQLite and one Uvicorn worker are used for a single-instance internal deployment. Do not scale this container horizontally or put multiple app replicas against the same SQLite file.
 - There is no external identity provider, agency directory integration, multi-factor authentication, or centralized secret manager in this release.
 - The login limiter is keyed by a keyed hash of client IP plus normalized username and stored in SQLite. Ensure a reverse proxy does not allow clients to spoof forwarded IP headers.
+- Native engine subprocess concurrency is bounded by `PRIME_MAX_CONCURRENT_ENGINE_PROCESSES`; requests wait briefly for a slot and receive a retryable service response when capacity remains full.
+- HTTP logs are JSON records with generated request IDs, method, path, status, and duration. Request bodies, cookies, credentials, and CSV contents are not logged.
 - Audit events cover application authentication, user administration, scenario creation, and successful allocation. They are not a tamper-proof external audit service.
 - Assignment and unfilled reports are published separately, not as one cross-file transaction.
 - The application has not been independently penetration-tested, certified, or approved for classified or live operational information.
