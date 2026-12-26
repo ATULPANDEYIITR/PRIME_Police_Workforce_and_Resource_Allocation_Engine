@@ -33,6 +33,9 @@
 - Added admin/planner/viewer RBAC, PBKDF2 password hashing, opaque hashed sessions, CSRF verification, secure cookie settings, login throttling, password rotation, and disabled-account session revocation.
 - Added health/readiness probes, request/file limits, private UUID-based upload paths, fixed-path subprocess execution, and allocation timeouts.
 - Added Docker multi-stage build and hardened single-worker Compose deployment with non-root user, read-only root filesystem, dropped capabilities, and persistent data volume.
+- Added bounded native-engine subprocess concurrency, per-process timeouts, generated request IDs, structured JSON request/engine logs, and a regression assertion for the correlation header.
+- Hardened first-run configuration by requiring non-placeholder signing secrets and bootstrap credentials; updated `.env.example` to leave credentials blank until explicitly configured.
+- Added a gated GitHub Container Registry publication workflow for version tags or an explicitly approved manual publish.
 - Added user/API/developer/database/architecture/deployment/security documentation and web integration tests.
 - Added CI steps for Python integration tests across the OS matrix and a Docker image build.
 - Continued all changes on fix/atomic-report-publication and its existing PR #2. The main branch was not modified by this application extension.
