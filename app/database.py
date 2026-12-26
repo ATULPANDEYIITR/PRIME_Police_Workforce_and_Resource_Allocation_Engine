@@ -95,9 +95,15 @@ def initialize_database(settings: Settings, hash_password) -> None:
     os.chmod(settings.data_dir, 0o700)
     os.chmod(settings.database_path.parent, 0o700)
     with connect(settings) as connection:
+        schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if schema_version > 1:
+            raise RuntimeError(
+                f"Database schema version {schema_version} is newer than this application supports."
+            )
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(SCHEMA)
-        connection.execute("PRAGMA user_version = 1")
+        if schema_version < 1:
+            connection.execute("PRAGMA user_version = 1")
         connection.execute("DELETE FROM sessions WHERE expires_at <= strftime('%s','now')")
         user_count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         if user_count == 0:
