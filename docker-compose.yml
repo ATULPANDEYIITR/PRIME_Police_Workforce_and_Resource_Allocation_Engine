@@ -12,7 +12,7 @@ services:
       PRIME_DATA_DIR: /var/lib/prime
       PRIME_DB_PATH: /var/lib/prime/prime.sqlite3
       PRIME_EXECUTABLE: /opt/prime/bin/prime
-      PRIME_SECURE_COOKIE: "true"
+      PRIME_SECURE_COOKIE: "${PRIME_SECURE_COOKIE:-true}"
     ports:
       # Keep the application private; terminate TLS at an approved reverse proxy.
       - "127.0.0.1:8080:8080"
