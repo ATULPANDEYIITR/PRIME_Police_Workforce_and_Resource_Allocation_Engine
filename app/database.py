@@ -114,8 +114,16 @@ def initialize_database(settings: Settings, hash_password) -> None:
                     "No application users exist. Set PRIME_BOOTSTRAP_ADMIN_USERNAME and "
                     "PRIME_BOOTSTRAP_ADMIN_PASSWORD for the first startup."
                 )
-            if len(username) > 80 or len(password) < 12 or len(password) > 256:
-                raise RuntimeError("Bootstrap username must be at most 80 characters and password 12-256 characters.")
+            if (
+                len(username) < 3 or len(username) > 80
+                or not all(char.isascii() and (char.isalnum() or char in "_.-") for char in username)
+                or len(password) < 12 or len(password) > 256
+                or any(marker in password.casefold() for marker in ("replace-with", "change-me", "changeme", "example-password"))
+            ):
+                raise RuntimeError(
+                    "Set a valid 3-80 character bootstrap username and a unique 12-256 character password; "
+                    "placeholder credentials are not accepted."
+                )
             from datetime import datetime, timezone
             connection.execute(
                 "INSERT INTO users(username, password_hash, role, created_at) VALUES (?, ?, 'admin', ?)",
