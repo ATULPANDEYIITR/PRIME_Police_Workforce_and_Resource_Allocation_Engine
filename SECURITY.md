@@ -10,7 +10,7 @@ Do not publish sensitive operational data, credentials, or exploit details in a 
 - Session tokens are random opaque values; only SHA-256 hashes are stored.
 - Session cookies are HttpOnly, SameSite=Strict, and Secure when `PRIME_SECURE_COOKIE=true`.
 - Mutating authenticated API requests require a CSRF double-submit token bound to the stored session hash.
-- Login attempts are throttled by a keyed client-identity hash; raw IP addresses are not persisted in the login-attempt table.
+- Login attempts are throttled by a keyed hash of client IP plus normalized username; raw IP addresses are not persisted in the login-attempt table.
 - Users have admin, planner, or viewer roles. Disabled users lose active sessions.
 - File uploads have per-file size limits and are stored outside the static web root under generated identifiers.
 - Native engine subprocess calls use a fixed executable path, argument arrays, no shell, and a timeout.
