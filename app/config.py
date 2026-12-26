@@ -28,6 +28,8 @@ class Settings:
         secret_key = os.getenv("PRIME_SECRET_KEY", "")
         if len(secret_key.encode("utf-8")) < 32:
             raise RuntimeError("PRIME_SECRET_KEY must contain at least 32 bytes; generate a unique random secret.")
+        if any(marker in secret_key.casefold() for marker in ("replace-with", "change-me", "changeme", "example-secret")):
+            raise RuntimeError("PRIME_SECRET_KEY still contains a placeholder. Generate a unique random secret.")
         try:
             max_upload = int(os.getenv("PRIME_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
             session_ttl = int(os.getenv("PRIME_SESSION_TTL_SECONDS", str(8 * 60 * 60)))
