@@ -167,12 +167,14 @@ def test_csrf_rbac_and_account_disable_revokes_sessions(application_client):
         )
         assert denied.status_code == 403
 
-    disabled = admin_client.patch(
-        "/api/v1/users/" + str(viewer_id),
-        json={"disabled": True},
-        headers={"X-CSRF-Token": csrf},
-    )
-    assert disabled.status_code == 200
+        disabled = admin_client.patch(
+            "/api/v1/users/" + str(viewer_id),
+            json={"disabled": True},
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert disabled.status_code == 200
+        assert viewer_client.get("/api/v1/plans").status_code == 401
+
     with TestClient(app) as disabled_client:
         response = disabled_client.post(
             "/api/v1/auth/login",
