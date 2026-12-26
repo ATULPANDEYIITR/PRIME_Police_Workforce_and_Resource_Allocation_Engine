@@ -66,3 +66,27 @@ jobs:
 
       - name: Build container image
         run: docker build --pull --tag prime-workforce-planning:ci .
+
+      - name: Start container and verify readiness
+        shell: bash
+        run: |
+          secret="$(openssl rand -hex 32)"
+          docker run --detach --name prime-ci \
+            --publish 127.0.0.1:8080:8080 \
+            --env "PRIME_SECRET_KEY=$secret" \
+            --env "PRIME_BOOTSTRAP_ADMIN_USERNAME=ci-admin" \
+            --env "PRIME_BOOTSTRAP_ADMIN_PASSWORD=CI-Only-Password-Example-2026" \
+            --env "PRIME_SECURE_COOKIE=false" \
+            prime-workforce-planning:ci
+          trap 'docker logs prime-ci; docker rm --force prime-ci' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/health/ready; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" -eq 1
+          curl --fail --silent http://127.0.0.1:8080/ | grep -q "PRIME"
+          curl --fail --silent http://127.0.0.1:8080/api/openapi.json | grep -q '"/api/v1/plans"'
