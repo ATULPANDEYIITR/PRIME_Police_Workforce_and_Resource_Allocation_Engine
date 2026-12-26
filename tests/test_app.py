@@ -258,7 +258,7 @@ def test_login_rate_limit_is_persisted(application_client):
     for _ in range(5):
         response = client.post(
             "/api/v1/auth/login",
-            json={"username": "missing-user", "password": "Not-The-Password"},
+            json={"username": "prime-admin", "password": "Not-The-Password"},
         )
         assert response.status_code == 401
     locked = client.post(
