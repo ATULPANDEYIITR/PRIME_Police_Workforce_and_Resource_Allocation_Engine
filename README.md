@@ -15,15 +15,20 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 - Separate outputs for filled assignments and unfilled demand, including a reason for each shortage.
 - Atomic no-clobber report publication; existing destinations are never replaced, including when multiple processes target the same path. The output filesystem must support hard links.
 - Candidate indexes that narrow each demand to the smallest role, skill, or zone group.
-- CMake build, CTest unit and CLI smoke tests, and cross-platform GitHub Actions CI.
+- Responsive browser dashboard with scenario upload, validation, allocation runs, history, and CSV downloads.
+- FastAPI JSON API with administrator, planner, and viewer roles; password rotation; CSRF-protected mutations; session expiry; and login throttling.
+- SQLite scenario/run metadata, audit events, health/readiness endpoints, and private upload/report storage.
+- Docker multi-stage build and a hardened single-instance Docker Compose deployment profile.
+- Cross-platform C++ and Python application tests plus a container image build in GitHub Actions CI.
 
 ## Requirements
 
 - CMake 3.20 or newer.
 - A C++17 compiler (GCC 10+, Clang 10+, or a current MSVC toolchain recommended).
-- Python 3.9+ is optional and only needed for the convenience launcher `main.py`.
+- Python 3.11+ for the web application and convenience launcher.
+- Docker Engine and Docker Compose v2 for the container deployment.
 
-The native application has no third-party runtime dependencies.
+The native C++ engine has no third-party runtime dependencies. The web application uses the pinned packages in `requirements.txt`.
 
 ## Build
 
@@ -71,6 +76,59 @@ Optional Python launcher (builds the native application and forwards the remaini
 ```bash
 python main.py validate --officers data/sample_officers.csv --demand data/sample_demand.csv
 ```
+
+## Web application
+
+PRIME includes a responsive browser console backed by FastAPI. The web application calls the existing native C++ engine for validation and allocation; it does not reimplement matching logic in Python.
+
+**Local development**
+
+Build the native engine first, then install the web requirements:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build --config Release --parallel 2
+python -m venv .venv
+# Activate .venv, then:
+python -m pip install -r requirements-dev.txt
+```
+
+Set environment variables before startup. At minimum, provide a unique random PRIME_SECRET_KEY of at least 32 bytes, PRIME_BOOTSTRAP_ADMIN_USERNAME, PRIME_BOOTSTRAP_ADMIN_PASSWORD (12-256 characters), PRIME_EXECUTABLE pointing to the built CLI, PRIME_DATA_DIR, and PRIME_SECURE_COOKIE=false for local HTTP development.
+
+```bash
+export PRIME_SECRET_KEY="$(openssl rand -hex 32)"
+export PRIME_BOOTSTRAP_ADMIN_USERNAME="prime-admin"
+export PRIME_BOOTSTRAP_ADMIN_PASSWORD="replace-with-a-unique-password"
+export PRIME_EXECUTABLE="$PWD/build/prime"
+export PRIME_DATA_DIR="$PWD/var"
+export PRIME_SECURE_COOKIE=false
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8080
+```
+
+Open http://127.0.0.1:8080. On Windows, use the built prime.exe path for PRIME_EXECUTABLE. The bootstrap administrator is inserted only when the database has no users. After first sign-in, create named accounts and remove the bootstrap password from the deployment environment.
+
+**Container deployment**
+
+```bash
+cp .env.example .env
+# Edit .env: use openssl rand -hex 32 for PRIME_SECRET_KEY and a unique admin password.
+chmod 600 .env
+docker compose build --pull
+docker compose up -d
+docker compose ps
+```
+
+The Compose service binds to 127.0.0.1:8080, runs as an unprivileged user with a read-only container filesystem, and persists application data in a named volume. Put an approved TLS reverse proxy in front of it; do not expose the container port directly to the internet.
+
+**Application roles**
+
+| Role | Permissions |
+|---|---|
+| Administrator | All planning actions, user management, audit history |
+| Planner | Create scenarios, run allocations, download reports |
+| Viewer | Read scenarios and download reports |
+
+See the [deployment guide](docs/deployment.md), [user guide](docs/user-guide.md), [API reference](docs/api.md), [architecture](docs/architecture.md), [database/storage](docs/database.md), [developer guide](docs/developer-guide.md), and [security policy](SECURITY.md).
 
 ## CSV configuration
 
@@ -132,7 +190,9 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## Configuration and security
 
-No environment variables, API keys, network access, external services, or secrets are required. CLI flags define input and output paths. `.env.example` is retained as an explicit note that no environment-based configuration is currently used. Do not place classified, personal, or live operational data in this repository or in sample files. Restrict access to any real roster and generated allocation reports according to the owning agency's policies.
+The native CLI needs no secrets or environment-based configuration. The web application requires a unique PRIME_SECRET_KEY, bootstrap administrator credentials for an empty database, and configurable private data/database paths. Authentication uses password hashes, opaque sessions, secure cookie controls, CSRF checks, role enforcement, login throttling, and audit events. The container profile is single-instance and binds to loopback; production access must use an approved HTTPS reverse proxy.
+
+Do not place classified, personal, or live operational data in this repository or sample files. The application has not been independently penetration-tested or certified for a regulated law-enforcement security regime. See SECURITY.md and docs/deployment.md before any pilot.
 
 ## Troubleshooting
 
