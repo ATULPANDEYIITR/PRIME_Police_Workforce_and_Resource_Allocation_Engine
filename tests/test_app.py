@@ -210,17 +210,28 @@ def test_login_rate_limit_is_persisted(application_client):
     assert locked.status_code == 429
 
 
-def test_upload_size_limit(application_client):
-    client, old_settings = application_client
-    csrf = sign_in(client)
-    from dataclasses import replace
-    client.app.state.settings = replace(old_settings, max_upload_bytes=32)
-    files = {
-        "officers_file": ("roster.csv", b"x" * 64, "text/csv"),
-        "demand_file": ("demand.csv", b"x", "text/csv"),
-    }
-    response = client.post(
-        "/api/v1/plans", data={"name": "Oversized"}, files=files,
-        headers={"X-CSRF-Token": csrf},
+def test_upload_size_limit(tmp_path):
+    data_dir = tmp_path / "small-upload-data"
+    settings = Settings(
+        data_dir=data_dir,
+        database_path=data_dir / "prime.sqlite3",
+        engine_path=engine_path(),
+        secret_key="upload-limit-test-secret-key-0000000000000000000000",
+        bootstrap_admin_username="prime-admin",
+        bootstrap_admin_password="Correct-Horse-Battery-Example-42",
+        secure_cookie=False,
+        max_upload_bytes=32,
+        session_ttl_seconds=3600,
+        allocation_timeout_seconds=60,
     )
-    assert response.status_code == 413
+    with TestClient(create_app(settings)) as client:
+        csrf = sign_in(client)
+        files = {
+            "officers_file": ("roster.csv", b"x" * 64, "text/csv"),
+            "demand_file": ("demand.csv", b"x", "text/csv"),
+        }
+        response = client.post(
+            "/api/v1/plans", data={"name": "Oversized"}, files=files,
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert response.status_code == 413
