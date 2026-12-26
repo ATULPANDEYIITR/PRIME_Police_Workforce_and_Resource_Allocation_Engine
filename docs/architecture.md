@@ -31,7 +31,7 @@ CSV validation / deterministic staffing allocation
 
 - The browser is untrusted. The API validates every request and never trusts the uploaded filename for a storage path.
 - Uploaded data is stored under generated UUID paths in the private data directory, not under the static web root.
-- The engine is invoked with an argument array and `shell=False`; uploads and plan names are never interpolated into a shell command.
+- The engine is invoked with an argument array and `shell=False`; uploads and plan names are never interpolated into a shell command. Native invocations are bounded by a configurable in-process semaphore and a per-operation timeout. Request logs include a generated correlation ID and timing metadata, not request bodies or secrets.
 - Session cookies are opaque, random, HttpOnly, SameSite=Strict and Secure when configured. Only a hash of the session token is stored in SQLite.
 - A separate readable CSRF cookie is compared against the request header and a hash stored with the session.
 - Passwords are stored as PBKDF2-HMAC-SHA256 hashes with random per-password salts.
