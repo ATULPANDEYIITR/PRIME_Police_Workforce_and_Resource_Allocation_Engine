@@ -1,6 +1,8 @@
 #include "prime/engine.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cctype>
@@ -439,34 +441,78 @@ void write_new_file(const std::string& path, const std::string& content) {
     if (std::filesystem::exists(destination)) {
         throw std::runtime_error("refusing to overwrite existing output file: " + path);
     }
-    const auto parent = destination.parent_path();
-    if (!parent.empty() && !std::filesystem::exists(parent)) {
+
+    const auto requested_parent = destination.parent_path();
+    const auto parent = requested_parent.empty()
+        ? std::filesystem::path(".") : requested_parent;
+    if (!std::filesystem::exists(parent)) {
         throw std::runtime_error("output directory does not exist: " + parent.string());
     }
-    std::filesystem::path temporary = destination;
-    temporary += ".tmp";
-    if (std::filesystem::exists(temporary)) {
-        throw std::runtime_error("temporary output file already exists: " + temporary.string());
-    }
-    {
-        std::ofstream output(temporary, std::ios::binary | std::ios::out);
-        if (!output) throw std::runtime_error("cannot create output file: " + temporary.string());
-        output << content;
-        output.flush();
-        if (!output) {
-            output.close();
-            std::error_code ignored;
-            std::filesystem::remove(temporary, ignored);
-            throw std::runtime_error("failed while writing output file: " + temporary.string());
+
+    // Reserve a unique staging directory atomically. A fixed ".tmp" sibling could
+    // be shared by concurrent runs and opened with truncation by both processes.
+    static std::atomic<unsigned long long> sequence{0};
+    const auto clock_value = std::chrono::steady_clock::now().time_since_epoch().count();
+    std::filesystem::path staging_directory;
+    bool staging_reserved = false;
+    for (unsigned int attempt = 0; attempt < 128; ++attempt) {
+        const std::string name = ".prime-tmp-" + std::to_string(clock_value) + "-" +
+            std::to_string(sequence.fetch_add(1, std::memory_order_relaxed));
+        const auto candidate = parent / name;
+        std::error_code create_error;
+        if (std::filesystem::create_directory(candidate, create_error)) {
+            staging_directory = candidate;
+            staging_reserved = true;
+            break;
+        }
+        if (create_error && create_error != std::errc::file_exists) {
+            throw std::runtime_error("cannot reserve temporary output directory: " +
+                                     create_error.message());
         }
     }
-    std::error_code error;
-    std::filesystem::rename(temporary, destination, error);
-    if (error) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary, ignored);
-        throw std::runtime_error("cannot finalize output file " + path + ": " + error.message());
+    if (!staging_reserved) {
+        throw std::runtime_error("cannot reserve a unique temporary output directory");
     }
+
+    const auto temporary = staging_directory / "payload";
+    const auto cleanup = [&]() {
+        std::error_code ignored;
+        std::filesystem::remove_all(staging_directory, ignored);
+    };
+
+    try {
+        {
+            std::ofstream output(temporary, std::ios::binary | std::ios::out);
+            if (!output) {
+                throw std::runtime_error("cannot create temporary output file: " + temporary.string());
+            }
+            output << content;
+            output.flush();
+            if (!output) {
+                throw std::runtime_error("failed while writing temporary output file: " +
+                                         temporary.string());
+            }
+        }
+
+        // Creating a hard link is an atomic, no-replace publication operation:
+        // unlike POSIX rename(), it cannot replace a destination created by a
+        // concurrent process after the initial existence check.
+        std::error_code publish_error;
+        std::filesystem::create_hard_link(temporary, destination, publish_error);
+        if (publish_error) {
+            if (std::filesystem::exists(destination)) {
+                throw std::runtime_error("refusing to overwrite existing output file: " + path);
+            }
+            throw std::runtime_error("cannot atomically publish output file " + path +
+                ": " + publish_error.message() +
+                " (the destination filesystem must support hard links)");
+        }
+    } catch (...) {
+        cleanup();
+        throw;
+    }
+
+    cleanup();
 }
 
 }  // namespace
