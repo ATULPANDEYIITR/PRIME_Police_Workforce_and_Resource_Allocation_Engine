@@ -322,11 +322,23 @@ void test_timezone_offsets_are_supported_by_csv_loader() {
                << "DST,2026-03-08T01:30-05:00,2026-03-08T03:30-04:00,North,Constable,traffic,1,5,1\n";
     }
     const auto demands = prime::load_demand_csv(path.string());
-    std::filesystem::remove(path);
     require(demands.size() == 1 &&
             demands.front().shift_start == "2026-03-08T01:30-05:00" &&
             demands.front().shift_end == "2026-03-08T03:30-04:00",
             "CSV loading must retain explicit offsets in reportable timestamp fields");
+
+    {
+        std::ofstream output(path);
+        output << "shift_id,shift_start,shift_end,zone,role,skill,required_count,priority,shift_hours\n"
+               << "ZONED,2026-03-08T01:30-05:00,2026-03-08T03:30-04:00,North,Constable,traffic,1,5,1\n"
+               << "LOCAL,2026-03-09T06:00,2026-03-09T07:00,North,Constable,traffic,1,4,1\n";
+    }
+    bool mixed_modes_rejected = false;
+    try { (void)prime::load_demand_csv(path.string()); }
+    catch (const std::runtime_error&) { mixed_modes_rejected = true; }
+    std::filesystem::remove(path);
+    require(mixed_modes_rejected,
+            "CSV loader must reject a plan that mixes explicit timezone offsets and local-naive timestamps");
 }
 
 void test_invalid_shift_date_rejected() {
