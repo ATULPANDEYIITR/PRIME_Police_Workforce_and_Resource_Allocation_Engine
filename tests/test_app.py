@@ -78,6 +78,31 @@ def create_sample_plan(client: TestClient, csrf: str) -> dict:
     return response.json()
 
 
+def test_settings_reject_placeholder_signing_secret(monkeypatch):
+    monkeypatch.setenv("PRIME_SECRET_KEY", "replace-with-a-unique-random-secret-at-least-32-bytes")
+    with pytest.raises(RuntimeError, match="placeholder"):
+        Settings.from_env()
+
+
+def test_bootstrap_rejects_placeholder_password(tmp_path):
+    data_dir = tmp_path / "placeholder-data"
+    settings = Settings(
+        data_dir=data_dir,
+        database_path=data_dir / "prime.sqlite3",
+        engine_path=engine_path(),
+        secret_key="unique-test-signing-secret-with-sufficient-length-000001",
+        bootstrap_admin_username="prime-admin",
+        bootstrap_admin_password="replace-with-a-unique-password-at-least-12-characters",
+        secure_cookie=False,
+        max_upload_bytes=25 * 1024 * 1024,
+        session_ttl_seconds=3600,
+        allocation_timeout_seconds=60,
+    )
+    with pytest.raises(RuntimeError, match="placeholder credentials"):
+        with TestClient(create_app(settings)):
+            pass
+
+
 def test_health_routes_and_security_headers(application_client):
     client, _ = application_client
     assert client.get("/health/live").json() == {"status": "alive"}
