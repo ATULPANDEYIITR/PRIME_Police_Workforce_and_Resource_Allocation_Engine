@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add a FastAPI application layer with a responsive same-origin workforce planning dashboard.
+- Add SQLite persistence for users, sessions, scenarios, allocation runs, login throttling, and audit events.
+- Add administrator, planner, and viewer roles with CSRF-protected mutations, PBKDF2 password hashes, session revocation, password rotation, and login throttling.
+- Add validated scenario uploads, native-engine orchestration, allocation history, CSV downloads, and health/readiness endpoints.
+- Add a multi-stage Docker build, a single-instance hardened Compose deployment, and deployment, API, database, user, developer, architecture, and security documentation.
+- Extend CI to run Python API integration tests on Ubuntu, Windows, and macOS and build the container image.
+
 - Publish CSV reports through uniquely reserved staging directories and atomic no-replace hard links to prevent concurrent destination replacement.
 - Clarify overlap-related shortage diagnostics and strengthen the report overwrite regression test.
 
