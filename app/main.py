@@ -62,6 +62,11 @@ class LoginPayload(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class PasswordChangePayload(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=12, max_length=256)
+
+
 class UserCreatePayload(BaseModel):
     username: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
     password: str = Field(min_length=12, max_length=256)
@@ -214,7 +219,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def login(payload: LoginPayload, request: Request):
         now = int(time.time())
         client_ip = request.client.host if request.client else "unknown"
-        identity_hash = hash_client_identity(config.secret_key, client_ip)
+        identity_hash = hash_client_identity(
+            config.secret_key, client_ip + "|" + payload.username.strip().casefold()
+        )
         with connect(config) as connection:
             attempt = connection.execute(
                 "SELECT attempts, window_started, locked_until FROM login_attempts WHERE identity_hash = ?",
@@ -280,6 +287,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = JSONResponse({"status": "signed_out"})
         response.delete_cookie(SESSION_COOKIE, path="/", secure=config.secure_cookie, httponly=True, samesite="strict")
         response.delete_cookie(CSRF_COOKIE, path="/", secure=config.secure_cookie, httponly=False, samesite="strict")
+        return response
+
+    @application.post("/api/v1/auth/password", tags=["authentication"])
+    def change_password(payload: PasswordChangePayload,
+                        user: dict = Depends(current_user), _: None = Depends(require_csrf)):
+        with connect(config) as connection:
+            record = connection.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()
+            if record is None or not verify_password(payload.current_password, record["password_hash"]):
+                raise HTTPException(status_code=400, detail="Current password is incorrect.")
+            connection.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?",
+                (hash_password(payload.new_password), user["id"]),
+            )
+            connection.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+            audit(connection, user["id"], "auth.password_change", "user", str(user["id"]))
+        response = JSONResponse({"status": "password_changed", "message": "Sign in again with your new password."})
+        response.delete_cookie(SESSION_COOKIE, path="/", secure=config.secure_cookie,
+                               httponly=True, samesite="strict")
+        response.delete_cookie(CSRF_COOKIE, path="/", secure=config.secure_cookie,
+                               httponly=False, samesite="strict")
         return response
 
     @application.get("/api/v1/users", tags=["administration"])
