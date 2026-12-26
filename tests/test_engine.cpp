@@ -418,8 +418,8 @@ void test_csv_formula_injection_and_overwrite_protection() {
 
     {
         std::ifstream input(path);
-        const std::string preserved_content(std::istreambuf_iterator<char>(input),
-                                            std::istreambuf_iterator<char>());
+        const std::string preserved_content{std::istreambuf_iterator<char>(input),
+                                              std::istreambuf_iterator<char>()};
         require(preserved_content == original_content,
                 "a rejected report write must preserve the existing file byte-for-byte");
     }
