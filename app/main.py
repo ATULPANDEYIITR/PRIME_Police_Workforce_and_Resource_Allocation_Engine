@@ -254,6 +254,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 connection.commit()
                 raise HTTPException(status_code=401, detail="Invalid username or password.")
             connection.execute("DELETE FROM login_attempts WHERE identity_hash = ?", (identity_hash,))
+            connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
             session_token = new_token()
             csrf_token = new_token()
             expires_at = now + config.session_ttl_seconds
@@ -402,6 +403,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail="Both CSV files must contain data.")
         if len(officer_content) > config.max_upload_bytes or len(demand_content) > config.max_upload_bytes:
             raise HTTPException(status_code=413, detail="Each CSV file exceeds the configured upload limit.")
+        try:
+            officer_content.decode("utf-8-sig")
+            demand_content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(status_code=422, detail="Uploaded CSV files must use UTF-8 encoding.") from exc
         plan_id = str(uuid.uuid4())
         plan_dir = config.data_dir / "plans" / plan_id
         input_dir = plan_dir / "input"
