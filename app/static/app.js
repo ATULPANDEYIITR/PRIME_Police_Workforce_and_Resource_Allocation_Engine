@@ -249,6 +249,25 @@
     }
   });
 
+  byId("change-password-button").addEventListener("click", async () => {
+    const currentPassword = window.prompt("Enter your current password:");
+    if (currentPassword === null) return;
+    const newPassword = window.prompt("Enter a new password (at least 12 characters):");
+    if (newPassword === null) return;
+    if (newPassword.length < 12 || newPassword.length > 256) {
+      toast("New password must contain 12 to 256 characters.", true);
+      return;
+    }
+    try {
+      await api("/api/v1/auth/password", {
+        method: "POST",
+        body: { current_password: currentPassword, new_password: newPassword }
+      });
+      showLogin();
+      toast("Password changed. Sign in with your new password.");
+    } catch (error) { toast(error.message, true); }
+  });
+
   byId("logout-button").addEventListener("click", async () => {
     try { await api("/api/v1/auth/logout", { method: "POST" }); }
     catch (error) { toast(error.message, true); }
