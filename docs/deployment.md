@@ -132,6 +132,19 @@ Protect backups to the same or stronger standard as the live roster and allocati
 
 The app initializes additive SQLite tables and retains existing data. Do not downgrade a database after a schema upgrade without a tested restore.
 
+## Container registry publication
+
+The repository includes `.github/workflows/publish-container.yml` to distribute versioned images to GitHub Container Registry (GHCR).
+
+- Pushing a version tag such as `v1.1.0` builds and publishes the image.
+- A manual workflow run builds without publishing by default. Publishing requires explicitly enabling the `publish` input.
+- The image name is `ghcr.io/atulpandeyiitr/prime-police-workforce-allocation`.
+- Published packages may default to private visibility. Review the package access policy in GitHub before sharing an image outside the owning account or organization.
+
+For a controlled host, pull the reviewed version tag and deploy with a protected `.env` and persistent volume. Pin deployment to a version tag or digest rather than `latest`. Verify the image digest and deployment record during release acceptance.
+
+The registry workflow is a release-delivery mechanism, not a hosting service. It does not create a virtual machine, reverse proxy, domain, TLS certificate, production secrets, or agency deployment approval.
+
 ## Operational limitations
 
 - SQLite and one Uvicorn worker are used for a single-instance internal deployment. Do not scale this container horizontally or put multiple app replicas against the same SQLite file.
