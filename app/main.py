@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -108,11 +108,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.url.path == "/api/v1/plans" and content_length:
             try:
                 if int(content_length) > (config.max_upload_bytes * 2 + 1_000_000):
-                    return __import__("fastapi").responses.JSONResponse(
+                    return JSONResponse(
                         status_code=413, content={"detail": "Upload request exceeds the configured size limit."}
                     )
             except ValueError:
-                return __import__("fastapi").responses.JSONResponse(
+                return JSONResponse(
                     status_code=400, content={"detail": "Invalid Content-Length header."}
                 )
         response = await call_next(request)
@@ -243,6 +243,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                        locked_until = excluded.locked_until""",
                     (identity_hash, attempts, window_started, locked_until),
                 )
+                connection.commit()
                 raise HTTPException(status_code=401, detail="Invalid username or password.")
             connection.execute("DELETE FROM login_attempts WHERE identity_hash = ?", (identity_hash,))
             session_token = new_token()
@@ -256,9 +257,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             audit(connection, user["id"], "auth.login", "user", str(user["id"]))
             response_user = public_user(dict(user))
 
-        response = __import__("fastapi").responses.JSONResponse(
-            {"user": response_user, "expires_at": expires_at}
-        )
+        response = JSONResponse({"user": response_user, "expires_at": expires_at})
         response.set_cookie(
             SESSION_COOKIE, session_token, max_age=config.session_ttl_seconds, httponly=True,
             secure=config.secure_cookie, samesite="strict", path="/",
@@ -278,7 +277,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with connect(config) as connection:
             connection.execute("DELETE FROM sessions WHERE token_hash = ?", (user["token_hash"],))
             audit(connection, user["id"], "auth.logout", "user", str(user["id"]))
-        from fastapi.responses import JSONResponse
         response = JSONResponse({"status": "signed_out"})
         response.delete_cookie(SESSION_COOKIE, path="/", secure=config.secure_cookie, httponly=True, samesite="strict")
         response.delete_cookie(CSRF_COOKIE, path="/", secure=config.secure_cookie, httponly=False, samesite="strict")
