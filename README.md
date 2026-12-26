@@ -120,6 +120,8 @@ docker compose ps
 
 The Compose service binds to 127.0.0.1:8080, runs as an unprivileged user with a read-only container filesystem, and persists application data in a named volume. Put an approved TLS reverse proxy in front of it; do not expose the container port directly to the internet.
 
+Version tags matching `v*` trigger `.github/workflows/publish-container.yml`, which publishes a versioned image to `ghcr.io/atulpandeyiitr/prime-police-workforce-allocation`. Manual workflow runs build by default and require an explicit `publish` input to push. Review package visibility and deploy by a pinned version tag or digest. Publishing an image does not provision a hosting environment.
+
 **Application roles**
 
 | Role | Permissions |
