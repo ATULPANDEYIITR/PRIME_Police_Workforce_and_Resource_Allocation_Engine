@@ -15,6 +15,8 @@ Do not publish sensitive operational data, credentials, or exploit details in a 
 - File uploads have per-file size limits and are stored outside the static web root under generated identifiers.
 - Native engine subprocess calls use a fixed executable path, argument arrays, no shell, and a timeout.
 - The API sets Content Security Policy, frame, MIME-sniffing, referrer, and permissions headers.
+- Generated request IDs are returned in `X-Request-ID`; structured logs omit request bodies, cookies, credentials, and uploaded file contents.
+- Native-engine subprocess concurrency and execution time are bounded.
 - CSV parsing and allocation constraints remain enforced by the native C++ engine.
 - Report publication refuses to replace an existing destination.
 
