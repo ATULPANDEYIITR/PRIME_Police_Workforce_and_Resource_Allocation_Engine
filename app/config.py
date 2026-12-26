@@ -40,7 +40,13 @@ class Settings:
             raise RuntimeError("PRIME_SESSION_TTL_SECONDS must be between 300 and 86400.")
         if not 5 <= allocation_timeout <= 1800:
             raise RuntimeError("PRIME_ALLOCATION_TIMEOUT_SECONDS must be between 5 and 1800.")
-        secure_cookie = os.getenv("PRIME_SECURE_COOKIE", "true").strip().lower() in {"1", "true", "yes"}
+        secure_raw = os.getenv("PRIME_SECURE_COOKIE", "true").strip().lower()
+        if secure_raw in {"1", "true", "yes"}:
+            secure_cookie = True
+        elif secure_raw in {"0", "false", "no"}:
+            secure_cookie = False
+        else:
+            raise RuntimeError("PRIME_SECURE_COOKIE must be true or false.")
         return cls(
             data_dir=data_dir,
             database_path=Path(os.getenv("PRIME_DB_PATH", str(data_dir / "prime.sqlite3"))).expanduser().resolve(),
