@@ -249,13 +249,23 @@
     }
   });
 
-  byId("change-password-button").addEventListener("click", async () => {
-    const currentPassword = window.prompt("Enter your current password:");
-    if (currentPassword === null) return;
-    const newPassword = window.prompt("Enter a new password (at least 12 characters):");
-    if (newPassword === null) return;
+  byId("change-password-button").addEventListener("click", () => {
+    byId("password-error").textContent = "";
+    byId("change-password-form").reset();
+    byId("change-password-dialog").showModal();
+    byId("current-password").focus();
+  });
+
+  byId("cancel-password-change").addEventListener("click", () => {
+    byId("change-password-dialog").close();
+  });
+
+  byId("change-password-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const currentPassword = byId("current-password").value;
+    const newPassword = byId("new-password-value").value;
     if (newPassword.length < 12 || newPassword.length > 256) {
-      toast("New password must contain 12 to 256 characters.", true);
+      byId("password-error").textContent = "New password must contain 12 to 256 characters.";
       return;
     }
     try {
@@ -263,9 +273,12 @@
         method: "POST",
         body: { current_password: currentPassword, new_password: newPassword }
       });
+      byId("change-password-dialog").close();
       showLogin();
       toast("Password changed. Sign in with your new password.");
-    } catch (error) { toast(error.message, true); }
+    } catch (error) {
+      byId("password-error").textContent = error.message;
+    }
   });
 
   byId("logout-button").addEventListener("click", async () => {
