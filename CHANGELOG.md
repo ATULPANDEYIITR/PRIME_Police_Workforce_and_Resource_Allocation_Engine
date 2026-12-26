@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Publish CSV reports through uniquely reserved staging directories and atomic no-replace hard links to prevent concurrent destination replacement.
+- Clarify overlap-related shortage diagnostics and strengthen the report overwrite regression test.
+
 - Index roster candidates by role, skill, and zone to reduce allocation-time scanning.
 - Validate direct engine API inputs and reject CSV rows with inconsistent field counts.
 - Add an optional inter-shift rest buffer with symmetric interval checks and CLI/API validation.
