@@ -166,6 +166,33 @@ def test_csrf_rbac_and_account_disable_revokes_sessions(application_client):
         assert response.status_code == 401
 
 
+def test_user_can_rotate_password_and_old_sessions_are_revoked(application_client):
+    client, _ = application_client
+    csrf = sign_in(client)
+    changed = client.post(
+        "/api/v1/auth/password",
+        json={
+            "current_password": "Correct-Horse-Battery-Example-42",
+            "new_password": "New-Strong-Password-Example-57",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["status"] == "password_changed"
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+    old_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "prime-admin", "password": "Correct-Horse-Battery-Example-42"},
+    )
+    assert old_login.status_code == 401
+    new_login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "prime-admin", "password": "New-Strong-Password-Example-57"},
+    )
+    assert new_login.status_code == 200
+
+
 def test_last_administrator_cannot_be_disabled(application_client):
     client, _ = application_client
     csrf = sign_in(client)
