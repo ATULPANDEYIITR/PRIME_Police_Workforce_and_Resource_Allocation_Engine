@@ -106,6 +106,21 @@
           <footer class="page-footer"><span>PRIME · Workforce Planning Engine</span><span>Human approval required · No live dispatch integration</span></footer>
         </div>
       </section>
+      <dialog id="change-password-dialog" class="password-dialog" aria-labelledby="password-dialog-title">
+        <form id="change-password-form" class="stack-form">
+          <p class="eyebrow">ACCOUNT SECURITY</p>
+          <h2 id="password-dialog-title">Change password</h2>
+          <label for="current-password">Current password</label>
+          <input id="current-password" type="password" autocomplete="current-password" required maxlength="256">
+          <label for="new-password-value">New password</label>
+          <input id="new-password-value" type="password" autocomplete="new-password" required minlength="12" maxlength="256">
+          <p id="password-error" class="form-error" role="alert"></p>
+          <div class="dialog-actions">
+            <button id="cancel-password-change" class="button secondary" type="button">Cancel</button>
+            <button class="button primary" type="submit">Update password</button>
+          </div>
+        </form>
+      </dialog>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </main>
   </div>
