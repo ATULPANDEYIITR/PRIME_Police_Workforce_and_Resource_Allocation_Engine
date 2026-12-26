@@ -4,7 +4,6 @@ import csv
 import hashlib
 import hmac
 import json
-import os
 import shutil
 import subprocess
 import time
@@ -88,7 +87,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI):
         config.data_dir.mkdir(parents=True, exist_ok=True)
         initialize_database(config, hash_password)
-        (config.data_dir / "plans").mkdir(parents=True, exist_ok=True)
+        (config.data_dir / "plans").mkdir(parents=True, exist_ok=True, mode=0o700)
+        import os
+        os.chmod(config.data_dir / "plans", 0o700)
         yield
 
     application = FastAPI(
@@ -404,7 +405,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         plan_id = str(uuid.uuid4())
         plan_dir = config.data_dir / "plans" / plan_id
         input_dir = plan_dir / "input"
-        input_dir.mkdir(parents=True, exist_ok=False)
+        input_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
         officers_path = input_dir / "officers.csv"
         demand_path = input_dir / "demand.csv"
         officers_path.write_bytes(officer_content)
@@ -457,7 +458,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             plan_data = dict(plan)
         run_id = str(uuid.uuid4())
         run_dir = config.data_dir / "plans" / plan_id / "runs" / run_id
-        run_dir.mkdir(parents=True, exist_ok=False)
+        run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
         assignments_path = run_dir / "assignments.csv"
         unfilled_path = run_dir / "unfilled.csv"
         command = [
