@@ -37,6 +37,7 @@
 - [x] Reject common placeholder signing secrets and bootstrap credentials at startup.
 - [x] Document API, user workflows, data model, developer setup, backup, deployment and security boundaries.
 - [ ] Complete new Python integration tests and the three-platform CI matrix for this application layer.
+- [x] Add a deterministic large-roster benchmark harness and a non-threshold CI benchmark artifact after the platform matrix.
 - [ ] Complete container build validation and a first-run Compose smoke test in a Docker-enabled environment.
 - [ ] Complete an agency-specific security review, backup/restore rehearsal, TLS proxy configuration, and pilot acceptance testing before handling operational data.
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add deterministic 5,000-officer performance benchmark with separate validation/allocation measurements and CI artifact retention.
+- Correct two web integration test assertions based on observed cross-platform CI failures.
+
 - Add JSON request logs with correlation IDs and duration metadata, plus bounded native-engine process concurrency.
 - Reject placeholder signing secrets and bootstrap passwords, and require operators to set deployment credentials explicitly.
 

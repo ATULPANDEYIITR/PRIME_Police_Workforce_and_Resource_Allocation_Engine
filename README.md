@@ -19,7 +19,7 @@ PRIME is a decision-support prototype. It does not dispatch personnel, access po
 - FastAPI JSON API with administrator, planner, and viewer roles; password rotation; CSRF-protected mutations; session expiry; and login throttling.
 - SQLite scenario/run metadata, audit events, health/readiness endpoints, and private upload/report storage.
 - Docker multi-stage build and a hardened single-instance Docker Compose deployment profile.
-- Cross-platform C++ and Python application tests plus a container image build in GitHub Actions CI.
+- Cross-platform C++ and Python application tests, container startup verification, and a 5,000-officer benchmark artifact in GitHub Actions CI.
 
 ## Requirements
 
@@ -209,3 +209,14 @@ Do not place classified, personal, or live operational data in this repository o
 ## License
 
 No license is declared by this repository. Do not assume that the code is licensed for reuse or redistribution unless the repository owner adds an appropriate license.
+
+
+## Performance benchmark
+
+Run the deterministic synthetic-data benchmark after building the native engine:
+
+```bash
+python benchmarks/benchmark_allocator.py --executable build/prime
+```
+
+It measures validation and allocation separately and emits JSON with workload dimensions, executable SHA-256, fill totals, and elapsed times. It does not impose a machine-dependent pass/fail timing threshold. See [benchmark documentation](docs/performance-benchmark.md) for larger runs and interpretation limits.

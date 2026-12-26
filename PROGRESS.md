@@ -68,3 +68,6 @@
 
 - Confirm the latest 23-test CI matrix completes on Ubuntu, Windows, and macOS.
 - Create the `backup-before-agent` tag and a versioned release when tag/release creation is supported by the connected GitHub integration.
+
+- Latest expanded CI identified two cross-platform test issues: the own-admin test expected the wrong error branch, and the invalid-UTF-8 fixture encoded literal backslash text. Both are being corrected based on the Ubuntu/Windows/macOS logs; the native tests, container build/startup smoke test, and CodeQL were successful in that run.
+- Added a reproducible synthetic large-roster benchmark harness with separate validation/allocation timings, executable hashing, result counts, and a CI artifact workflow.

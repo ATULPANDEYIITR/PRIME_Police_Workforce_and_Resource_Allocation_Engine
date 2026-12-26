@@ -67,3 +67,8 @@ The current SQLite schema version is 1. A future schema change must:
 5. Document backup and rollback behavior before deployment.
 
 Do not treat `CREATE TABLE IF NOT EXISTS` alone as a migration system for non-additive changes.
+
+
+## Performance measurement
+
+Use `benchmarks/benchmark_allocator.py` to generate deterministic synthetic officer and demand data, run the native validation and allocation commands, and record JSON timings. Keep performance claims tied to the executable hash, workload dimensions, compiler/build mode, hardware, and repeated-run statistics. Do not turn a single GitHub-hosted runner measurement into a production capacity claim. The CI job uploads the benchmark JSON as a workflow artifact.

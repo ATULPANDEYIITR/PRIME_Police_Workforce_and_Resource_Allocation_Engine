@@ -236,7 +236,7 @@ def test_user_can_rotate_password_and_old_sessions_are_revoked(application_clien
     assert new_login.status_code == 200
 
 
-def test_last_administrator_cannot_be_disabled(application_client):
+def test_administrator_cannot_disable_own_active_account(application_client):
     client, _ = application_client
     csrf = sign_in(client)
     users = client.get("/api/v1/users").json()["items"]
@@ -247,7 +247,7 @@ def test_last_administrator_cannot_be_disabled(application_client):
         headers={"X-CSRF-Token": csrf},
     )
     assert response.status_code == 400
-    assert "last active administrator" in response.text.lower()
+    assert "cannot disable your own active administrator account" in response.json()["detail"].lower()
 
 
 def test_invalid_roster_is_not_saved(application_client):
@@ -269,13 +269,13 @@ def test_non_utf8_upload_is_rejected(application_client):
     client, _ = application_client
     csrf = sign_in(client)
     files = sample_files()
-    files["officers_file"] = ("roster.csv", b"\\xff\\xfe\\xfa", "text/csv")
+    files["officers_file"] = ("roster.csv", bytes((0xFF, 0xFE, 0xFA)), "text/csv")
     response = client.post(
         "/api/v1/plans", data={"name": "Invalid encoding"}, files=files,
         headers={"X-CSRF-Token": csrf},
     )
     assert response.status_code == 422
-    assert "UTF-8" in response.text
+    assert "UTF-8" in response.json()["detail"]
     assert client.get("/api/v1/plans").json()["items"] == []
 
 

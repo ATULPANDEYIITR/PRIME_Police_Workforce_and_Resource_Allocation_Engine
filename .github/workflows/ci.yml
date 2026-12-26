@@ -90,3 +90,35 @@ jobs:
           test "$ready" -eq 1
           curl --fail --silent http://127.0.0.1:8080/ | grep -q "PRIME"
           curl --fail --silent http://127.0.0.1:8080/api/openapi.json | grep -q '"/api/v1/plans"'
+
+  performance-benchmark:
+    name: PRIME large-roster benchmark
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Configure and build native engine
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --config Release --parallel 2
+
+      - name: Run reproducible synthetic benchmark
+        run: |
+          python benchmarks/benchmark_allocator.py \
+            --executable build/prime \
+            --officers 5000 \
+            --days 30 \
+            --zones 5 \
+            --required-per-demand 3 \
+            --json-output benchmark-results/prime-benchmark.json
+
+      - name: Upload benchmark result
+        uses: actions/upload-artifact@v4
+        with:
+          name: prime-allocation-benchmark
+          path: benchmark-results/prime-benchmark.json
+          if-no-files-found: error
+          retention-days: 30
