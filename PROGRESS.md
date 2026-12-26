@@ -25,6 +25,21 @@
 - Upgraded `actions/checkout` to `v7`, which uses the Node 24 runtime.
 - Pushed all changes directly to `main` using fast-forward updates and Conventional Commit messages.
 
+## Application layer development (2026-12-26)
+
+- Added a FastAPI web/API layer while retaining the C++17 allocation engine as the sole allocation implementation.
+- Added responsive browser workflow for login, scenario upload and validation, allocation runs, run history, report downloads, user administration, and audit review.
+- Added SQLite persistence for users, sessions, plans, runs, audit events, and login throttling.
+- Added admin/planner/viewer RBAC, PBKDF2 password hashing, opaque hashed sessions, CSRF verification, secure cookie settings, login throttling, password rotation, and disabled-account session revocation.
+- Added health/readiness probes, request/file limits, private UUID-based upload paths, fixed-path subprocess execution, and allocation timeouts.
+- Added Docker multi-stage build and hardened single-worker Compose deployment with non-root user, read-only root filesystem, dropped capabilities, and persistent data volume.
+- Added bounded native-engine subprocess concurrency, per-process timeouts, generated request IDs, structured JSON request/engine logs, and a regression assertion for the correlation header.
+- Hardened first-run configuration by requiring non-placeholder signing secrets and bootstrap credentials; updated `.env.example` to leave credentials blank until explicitly configured.
+- Added a gated GitHub Container Registry publication workflow for version tags or an explicitly approved manual publish.
+- Added user/API/developer/database/architecture/deployment/security documentation and web integration tests.
+- Added CI steps for Python integration tests across the OS matrix and a Docker image build.
+- Continued all changes on fix/atomic-report-publication and its existing PR #2. The main branch was not modified by this application extension.
+
 ## Decisions and constraints
 
 - PRIME remains a local planning CLI with no database, network, dispatch, or operational integrations.
@@ -53,3 +68,8 @@
 
 - Confirm the latest 23-test CI matrix completes on Ubuntu, Windows, and macOS.
 - Create the `backup-before-agent` tag and a versioned release when tag/release creation is supported by the connected GitHub integration.
+
+- Latest expanded CI identified two cross-platform test issues: the own-admin test expected the wrong error branch, and the invalid-UTF-8 fixture encoded literal backslash text. Both are being corrected based on the Ubuntu/Windows/macOS logs; the native tests, container build/startup smoke test, and CodeQL were successful in that run.
+- Added a reproducible synthetic large-roster benchmark harness with separate validation/allocation timings, executable hashing, result counts, and a CI artifact workflow.
+
+- Added explicit ISO-8601 UTC-offset support for shift timestamps. Explicitly zoned timestamps are normalized to UTC for elapsed duration, overlap, and rest calculations; legacy local-naive timestamps remain supported, and mixed timestamp modes are rejected.

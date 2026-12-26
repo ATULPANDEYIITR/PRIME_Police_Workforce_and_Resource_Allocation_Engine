@@ -1,0 +1,43 @@
+services:
+  prime:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: prime-workforce-planning:local
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      PRIME_DATA_DIR: /var/lib/prime
+      PRIME_DB_PATH: /var/lib/prime/prime.sqlite3
+      PRIME_EXECUTABLE: /opt/prime/bin/prime
+      PRIME_SECURE_COOKIE: "${PRIME_SECURE_COOKIE:-true}"
+    ports:
+      # Keep the application private; terminate TLS at an approved reverse proxy.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - prime_data:/var/lib/prime
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.5
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=3).read()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  prime_data:

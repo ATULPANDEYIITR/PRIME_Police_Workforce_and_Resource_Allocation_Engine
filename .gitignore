@@ -1,4 +1,5 @@
 # Build output
+/var/
 /build/
 /install/
 /cmake-build-*/

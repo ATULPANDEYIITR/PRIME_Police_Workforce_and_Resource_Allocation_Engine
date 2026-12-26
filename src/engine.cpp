@@ -1,6 +1,8 @@
 #include "prime/engine.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cctype>
@@ -204,12 +206,23 @@ double parse_hours(const std::string& value, const std::string& column,
     return number;
 }
 
+bool has_explicit_timezone(const std::string& value) {
+    return (value.size() == 17 && value[16] == 'Z') ||
+           (value.size() == 22 &&
+            (value[16] == '+' || value[16] == '-') && value[19] == ':');
+}
+
 std::int64_t parse_datetime_minutes(const std::string& value, const std::string& field) {
     const auto fail = [&]() -> std::invalid_argument {
-        return std::invalid_argument(field + " must be a valid local timestamp in YYYY-MM-DDTHH:MM format");
+        return std::invalid_argument(
+            field + " must use YYYY-MM-DDTHH:MM, YYYY-MM-DDTHH:MMZ, "
+                    "or YYYY-MM-DDTHH:MM+/-HH:MM format");
     };
-    if (value.size() != 16 || value[4] != '-' || value[7] != '-' ||
-        value[10] != 'T' || value[13] != ':') {
+    const bool utc_suffix = value.size() == 17 && value[16] == 'Z';
+    const bool offset_suffix = value.size() == 22 &&
+        (value[16] == '+' || value[16] == '-') && value[19] == ':';
+    if ((value.size() != 16 && !utc_suffix && !offset_suffix) ||
+        value[4] != '-' || value[7] != '-' || value[10] != 'T' || value[13] != ':') {
         throw fail();
     }
     const auto digits = [&](std::size_t offset, std::size_t count) {
@@ -231,7 +244,19 @@ std::int64_t parse_datetime_minutes(const std::string& value, const std::string&
         throw fail();
     }
 
-    static const int month_lengths[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int offset_minutes = 0;
+    if (offset_suffix) {
+        const int offset_hours = digits(17, 2);
+        const int offset_remainder = digits(20, 2);
+        if (offset_hours > 14 || offset_remainder > 59 ||
+            (offset_hours == 14 && offset_remainder != 0)) {
+            throw fail();
+        }
+        offset_minutes = offset_hours * 60 + offset_remainder;
+        if (value[16] == '-') offset_minutes = -offset_minutes;
+    }
+
+    static const int month_lengths[] = {31, 28, 31, 30, 31, 30, 31, 30, 31, 30, 31, 30};
     const bool leap = (year % 400 == 0) || (year % 4 == 0 && year % 100 != 0);
     int maximum_day = month_lengths[month - 1];
     if (month == 2 && leap) maximum_day = 29;
@@ -249,7 +274,11 @@ std::int64_t parse_datetime_minutes(const std::string& value, const std::string&
                                     year_of_era / 100U + day_of_year;
     const std::int64_t days_since_epoch =
         static_cast<std::int64_t>(era) * 146097 + static_cast<std::int64_t>(day_of_era) - 719468;
-    return days_since_epoch * 1440 + static_cast<std::int64_t>(hour) * 60 + minute;
+    const std::int64_t local_minutes =
+        days_since_epoch * 1440 + static_cast<std::int64_t>(hour) * 60 + minute;
+    // ISO-8601 offsets describe local time relative to UTC, so subtract the
+    // offset to compare all explicitly-zoned shift instants on the UTC timeline.
+    return local_minutes - offset_minutes;
 }
 
 int parse_integer(const std::string& value, const std::string& column,
@@ -439,34 +468,78 @@ void write_new_file(const std::string& path, const std::string& content) {
     if (std::filesystem::exists(destination)) {
         throw std::runtime_error("refusing to overwrite existing output file: " + path);
     }
-    const auto parent = destination.parent_path();
-    if (!parent.empty() && !std::filesystem::exists(parent)) {
+
+    const auto requested_parent = destination.parent_path();
+    const auto parent = requested_parent.empty()
+        ? std::filesystem::path(".") : requested_parent;
+    if (!std::filesystem::exists(parent)) {
         throw std::runtime_error("output directory does not exist: " + parent.string());
     }
-    std::filesystem::path temporary = destination;
-    temporary += ".tmp";
-    if (std::filesystem::exists(temporary)) {
-        throw std::runtime_error("temporary output file already exists: " + temporary.string());
-    }
-    {
-        std::ofstream output(temporary, std::ios::binary | std::ios::out);
-        if (!output) throw std::runtime_error("cannot create output file: " + temporary.string());
-        output << content;
-        output.flush();
-        if (!output) {
-            output.close();
-            std::error_code ignored;
-            std::filesystem::remove(temporary, ignored);
-            throw std::runtime_error("failed while writing output file: " + temporary.string());
+
+    // Reserve a unique staging directory atomically. A fixed ".tmp" sibling could
+    // be shared by concurrent runs and opened with truncation by both processes.
+    static std::atomic<unsigned long long> sequence{0};
+    const auto clock_value = std::chrono::steady_clock::now().time_since_epoch().count();
+    std::filesystem::path staging_directory;
+    bool staging_reserved = false;
+    for (unsigned int attempt = 0; attempt < 128; ++attempt) {
+        const std::string name = ".prime-tmp-" + std::to_string(clock_value) + "-" +
+            std::to_string(sequence.fetch_add(1, std::memory_order_relaxed));
+        const auto candidate = parent / name;
+        std::error_code create_error;
+        if (std::filesystem::create_directory(candidate, create_error)) {
+            staging_directory = candidate;
+            staging_reserved = true;
+            break;
+        }
+        if (create_error && create_error != std::errc::file_exists) {
+            throw std::runtime_error("cannot reserve temporary output directory: " +
+                                     create_error.message());
         }
     }
-    std::error_code error;
-    std::filesystem::rename(temporary, destination, error);
-    if (error) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary, ignored);
-        throw std::runtime_error("cannot finalize output file " + path + ": " + error.message());
+    if (!staging_reserved) {
+        throw std::runtime_error("cannot reserve a unique temporary output directory");
     }
+
+    const auto temporary = staging_directory / "payload";
+    const auto cleanup = [&]() {
+        std::error_code ignored;
+        std::filesystem::remove_all(staging_directory, ignored);
+    };
+
+    try {
+        {
+            std::ofstream output(temporary, std::ios::binary | std::ios::out);
+            if (!output) {
+                throw std::runtime_error("cannot create temporary output file: " + temporary.string());
+            }
+            output << content;
+            output.flush();
+            if (!output) {
+                throw std::runtime_error("failed while writing temporary output file: " +
+                                         temporary.string());
+            }
+        }
+
+        // Creating a hard link is an atomic, no-replace publication operation:
+        // unlike POSIX rename(), it cannot replace a destination created by a
+        // concurrent process after the initial existence check.
+        std::error_code publish_error;
+        std::filesystem::create_hard_link(temporary, destination, publish_error);
+        if (publish_error) {
+            if (std::filesystem::exists(destination)) {
+                throw std::runtime_error("refusing to overwrite existing output file: " + path);
+            }
+            throw std::runtime_error("cannot atomically publish output file " + path +
+                ": " + publish_error.message() +
+                " (the destination filesystem must support hard links)");
+        }
+    } catch (...) {
+        cleanup();
+        throw;
+    }
+
+    cleanup();
 }
 
 }  // namespace
@@ -514,6 +587,8 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
          "required_count", "priority", "shift_hours"}, path);
     std::vector<Demand> demands;
     long long total_slots = 0;
+    bool timestamp_mode_set = false;
+    bool explicit_timezone_mode = false;
     for (std::size_t index = 1; index < table.size(); ++index) {
         const auto& row = table[index];
         const std::size_t line = index + 1;
@@ -522,6 +597,18 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
         demand.shift_id = required_cell(row, columns, "shift_id", path, line);
         demand.shift_start = required_cell(row, columns, "shift_start", path, line);
         demand.shift_end = required_cell(row, columns, "shift_end", path, line);
+        const bool start_has_timezone = has_explicit_timezone(demand.shift_start);
+        const bool end_has_timezone = has_explicit_timezone(demand.shift_end);
+        if (start_has_timezone != end_has_timezone) {
+            throw std::runtime_error(path + ": line " + std::to_string(line) +
+                ": shift_start and shift_end must both include a timezone offset or both omit it");
+        }
+        if (timestamp_mode_set && explicit_timezone_mode != start_has_timezone) {
+            throw std::runtime_error(path + ": all demand timestamps must consistently include "
+                                     "explicit timezone offsets or omit them");
+        }
+        timestamp_mode_set = true;
+        explicit_timezone_mode = start_has_timezone;
         std::int64_t parsed_start = 0;
         std::int64_t parsed_end = 0;
         try {
@@ -597,6 +684,8 @@ AllocationResult allocate(const std::vector<Officer>& officers,
     }
 
     long long total_slots = 0;
+    bool timestamp_mode_set = false;
+    bool explicit_timezone_mode = false;
     std::vector<std::pair<std::int64_t, std::int64_t>> demand_windows(demands.size());
     for (std::size_t i = 0; i < demands.size(); ++i) {
         const auto& demand = demands[i];
@@ -606,6 +695,18 @@ AllocationResult allocate(const std::vector<Officer>& officers,
             trim(demand.role).empty() || trim(demand.skill).empty()) {
             throw std::invalid_argument("invalid demand at index " + std::to_string(i));
         }
+        const bool start_has_timezone = has_explicit_timezone(demand.shift_start);
+        const bool end_has_timezone = has_explicit_timezone(demand.shift_end);
+        if (start_has_timezone != end_has_timezone) {
+            throw std::invalid_argument(
+                "shift_start and shift_end must both include a timezone offset or both omit it");
+        }
+        if (timestamp_mode_set && explicit_timezone_mode != start_has_timezone) {
+            throw std::invalid_argument(
+                "all demand timestamps must consistently include explicit timezone offsets or omit them");
+        }
+        timestamp_mode_set = true;
+        explicit_timezone_mode = start_has_timezone;
         const std::int64_t start = parse_datetime_minutes(demand.shift_start, "shift_start");
         const std::int64_t end = parse_datetime_minutes(demand.shift_end, "shift_end");
         if (end <= start) {
@@ -714,8 +815,8 @@ AllocationResult allocate(const std::vector<Officer>& officers,
         const std::string reason = options[i] == 0
             ? "No active officer matches the required role, skill, zone, and shift capacity."
             : (minimum_rest_hours > 0.0
-                ? "Matching officers are already assigned in this shift, do not meet the configured minimum rest interval, overlap another shift, or lack remaining hours."
-                : "Matching officers are already assigned in this shift, overlap another shift, or lack remaining hours.");
+                ? "Matching officers are already assigned in this shift, do not meet the configured minimum rest interval, have an overlapping shift, or lack remaining hours."
+                : "Matching officers are already assigned in this shift, have an overlapping shift, or lack remaining hours.");
         const auto& demand = demands[i];
         result.unfilled.push_back(UnfilledDemand{demand.shift_id, demand.shift_start,
             demand.shift_end, demand.zone, demand.role, demand.skill,
