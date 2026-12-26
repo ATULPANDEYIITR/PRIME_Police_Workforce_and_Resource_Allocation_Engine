@@ -55,3 +55,10 @@ Administrators can create new accounts with an assigned role, disable or re-enab
 ## Data handling
 
 All uploaded CSV inputs, SQLite records, and reports are stored in the private data directory configured by `PRIME_DATA_DIR`. They are not served as static files. Protect the persistent volume and backups. Use only synthetic data for public demonstrations and development.
+
+
+## Shift times and daylight-saving changes
+
+Existing local timestamps such as `2026-12-26T06:00` remain supported. For plans that cross timezone or daylight-saving changes, use ISO-8601 timestamps with an explicit UTC offset, for example `2026-03-08T01:30-05:00` and `2026-03-08T03:30-04:00`, or UTC timestamps ending in `Z`. PRIME converts these values to UTC instants for overlap, duration, and minimum-rest calculations while retaining the supplied text in reports.
+
+Use explicit offsets for every start and end in the plan; do not mix offset timestamps with timestamps that have no offset. PRIME does not look up IANA timezone names or confirm that an offset is valid for a named locality. Obtain offsets from the agency's authoritative timezone rules and have a supervisor review schedules that cross DST transitions.

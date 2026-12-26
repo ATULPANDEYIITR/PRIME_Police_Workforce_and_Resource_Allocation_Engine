@@ -7,6 +7,7 @@
 - [x] Validate officer and demand CSV schemas, values, numeric ranges, and duplicate identifiers.
 - [x] Match active officers by role, skill, zone, shift uniqueness, time-window overlap, and hour limits.
 - [x] Reject invalid local timestamps and workload durations that exceed the elapsed shift window.
+- [x] Support explicit ISO-8601 UTC offsets with UTC-normalized elapsed-time, overlap, and rest calculations; preserve backward compatibility for local-naive timestamps.
 - [x] Apply an optional, finite, non-negative minimum inter-shift rest buffer in both chronological directions.
 - [x] Verify both interval-index conflict directions, adjacent-shift acceptance, and timestamp columns in generated reports.
 - [x] Produce assignment and unfilled-demand reports without overwriting existing files.

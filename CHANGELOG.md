@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add explicit ISO-8601 UTC-offset timestamps and UTC-normalized overlap/rest calculations for daylight-saving transitions.
+
 - Add deterministic 5,000-officer performance benchmark with separate validation/allocation measurements and CI artifact retention.
 - Correct two web integration test assertions based on observed cross-platform CI failures.
 

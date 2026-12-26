@@ -257,6 +257,78 @@ void test_adjacent_shifts_are_allowed() {
             "back-to-back shifts with no time overlap should both be allowed");
 }
 
+void test_explicit_timezone_offsets_handle_dst_elapsed_time() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 2, 2)};
+    const auto shifts = std::vector<prime::Demand>{
+        demand("BEFORE-DST", "North", "Constable", "traffic", 1, 5, 1,
+               "2026-03-08T00:30-05:00", "2026-03-08T01:30-05:00"),
+        demand("AFTER-DST", "North", "Constable", "traffic", 1, 4, 1,
+               "2026-03-08T03:30-04:00", "2026-03-08T04:30-04:00")};
+
+    const auto exact_rest = prime::allocate(officers, shifts, 1.0);
+    require(exact_rest.assignments.size() == 2,
+            "explicit offsets must calculate the one-hour elapsed gap across a DST transition");
+
+    const auto insufficient_rest = prime::allocate(officers, shifts, 1.5);
+    require(insufficient_rest.assignments.size() == 1 &&
+            insufficient_rest.unfilled.size() == 1,
+            "rest validation must use elapsed UTC time, not the apparent wall-clock gap across DST");
+}
+
+void test_invalid_timezone_offsets_and_mixed_modes_rejected() {
+    const std::vector<prime::Officer> officers{
+        officer("A", "Alex", "Constable", {"traffic"}, "North", 16, 16)};
+    bool excessive_offset_rejected = false;
+    try {
+        (void)prime::allocate(officers, {
+            demand("BAD-OFFSET", "North", "Constable", "traffic", 1, 5, 1,
+                   "2026-03-08T01:30+15:00", "2026-03-08T03:30+15:00")});
+    } catch (const std::invalid_argument&) {
+        excessive_offset_rejected = true;
+    }
+    require(excessive_offset_rejected, "UTC offsets beyond ISO-8601's supported range must be rejected");
+
+    bool mixed_pair_rejected = false;
+    try {
+        (void)prime::allocate(officers, {
+            demand("MIXED-PAIR", "North", "Constable", "traffic", 1, 5, 1,
+                   "2026-01-01T06:00Z", "2026-01-01T14:00")});
+    } catch (const std::invalid_argument&) {
+        mixed_pair_rejected = true;
+    }
+    require(mixed_pair_rejected, "start and end timestamps must use the same timezone mode");
+
+    bool mixed_plan_rejected = false;
+    try {
+        (void)prime::allocate(officers, {
+            demand("ZONED", "North", "Constable", "traffic", 1, 5, 1,
+                   "2026-01-01T06:00Z", "2026-01-01T07:00Z"),
+            demand("LOCAL", "North", "Constable", "traffic", 1, 4, 1,
+                   "2026-01-02T06:00", "2026-01-02T07:00")});
+    } catch (const std::invalid_argument&) {
+        mixed_plan_rejected = true;
+    }
+    require(mixed_plan_rejected, "one plan must not mix explicit-offset and local-naive timestamps");
+}
+
+void test_timezone_offsets_are_supported_by_csv_loader() {
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto path = std::filesystem::temp_directory_path() /
+        ("prime-zoned-demand-" + std::to_string(unique) + ".csv");
+    {
+        std::ofstream output(path);
+        output << "shift_id,shift_start,shift_end,zone,role,skill,required_count,priority,shift_hours\n"
+               << "DST,2026-03-08T01:30-05:00,2026-03-08T03:30-04:00,North,Constable,traffic,1,5,1\n";
+    }
+    const auto demands = prime::load_demand_csv(path.string());
+    std::filesystem::remove(path);
+    require(demands.size() == 1 &&
+            demands.front().shift_start == "2026-03-08T01:30-05:00" &&
+            demands.front().shift_end == "2026-03-08T03:30-04:00",
+            "CSV loading must retain explicit offsets in reportable timestamp fields");
+}
+
 void test_invalid_shift_date_rejected() {
     bool rejected = false;
     try {
@@ -441,6 +513,9 @@ int main() {
         test_exact_minimum_rest_is_allowed();
         test_minimum_rest_checks_future_assignment();
         test_invalid_minimum_rest_values_rejected();
+        test_explicit_timezone_offsets_handle_dst_elapsed_time();
+        test_invalid_timezone_offsets_and_mixed_modes_rejected();
+        test_timezone_offsets_are_supported_by_csv_loader();
         test_invalid_shift_date_rejected();
         test_shift_workload_cannot_exceed_time_window();
         test_inactive_and_insufficient_officers();

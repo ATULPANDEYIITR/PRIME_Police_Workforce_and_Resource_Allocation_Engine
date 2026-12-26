@@ -206,12 +206,23 @@ double parse_hours(const std::string& value, const std::string& column,
     return number;
 }
 
+bool has_explicit_timezone(const std::string& value) {
+    return (value.size() == 17 && value[16] == 'Z') ||
+           (value.size() == 22 &&
+            (value[16] == '+' || value[16] == '-') && value[19] == ':');
+}
+
 std::int64_t parse_datetime_minutes(const std::string& value, const std::string& field) {
     const auto fail = [&]() -> std::invalid_argument {
-        return std::invalid_argument(field + " must be a valid local timestamp in YYYY-MM-DDTHH:MM format");
+        return std::invalid_argument(
+            field + " must use YYYY-MM-DDTHH:MM, YYYY-MM-DDTHH:MMZ, "
+                    "or YYYY-MM-DDTHH:MM+/-HH:MM format");
     };
-    if (value.size() != 16 || value[4] != '-' || value[7] != '-' ||
-        value[10] != 'T' || value[13] != ':') {
+    const bool utc_suffix = value.size() == 17 && value[16] == 'Z';
+    const bool offset_suffix = value.size() == 22 &&
+        (value[16] == '+' || value[16] == '-') && value[19] == ':';
+    if ((value.size() != 16 && !utc_suffix && !offset_suffix) ||
+        value[4] != '-' || value[7] != '-' || value[10] != 'T' || value[13] != ':') {
         throw fail();
     }
     const auto digits = [&](std::size_t offset, std::size_t count) {
@@ -233,7 +244,19 @@ std::int64_t parse_datetime_minutes(const std::string& value, const std::string&
         throw fail();
     }
 
-    static const int month_lengths[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int offset_minutes = 0;
+    if (offset_suffix) {
+        const int offset_hours = digits(17, 2);
+        const int offset_remainder = digits(20, 2);
+        if (offset_hours > 14 || offset_remainder > 59 ||
+            (offset_hours == 14 && offset_remainder != 0)) {
+            throw fail();
+        }
+        offset_minutes = offset_hours * 60 + offset_remainder;
+        if (value[16] == '-') offset_minutes = -offset_minutes;
+    }
+
+    static const int month_lengths[] = {31, 28, 31, 30, 31, 30, 31, 30, 31, 30, 31, 30};
     const bool leap = (year % 400 == 0) || (year % 4 == 0 && year % 100 != 0);
     int maximum_day = month_lengths[month - 1];
     if (month == 2 && leap) maximum_day = 29;
@@ -251,7 +274,11 @@ std::int64_t parse_datetime_minutes(const std::string& value, const std::string&
                                     year_of_era / 100U + day_of_year;
     const std::int64_t days_since_epoch =
         static_cast<std::int64_t>(era) * 146097 + static_cast<std::int64_t>(day_of_era) - 719468;
-    return days_since_epoch * 1440 + static_cast<std::int64_t>(hour) * 60 + minute;
+    const std::int64_t local_minutes =
+        days_since_epoch * 1440 + static_cast<std::int64_t>(hour) * 60 + minute;
+    // ISO-8601 offsets describe local time relative to UTC, so subtract the
+    // offset to compare all explicitly-zoned shift instants on the UTC timeline.
+    return local_minutes - offset_minutes;
 }
 
 int parse_integer(const std::string& value, const std::string& column,
@@ -560,6 +587,8 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
          "required_count", "priority", "shift_hours"}, path);
     std::vector<Demand> demands;
     long long total_slots = 0;
+    bool timestamp_mode_set = false;
+    bool explicit_timezone_mode = false;
     for (std::size_t index = 1; index < table.size(); ++index) {
         const auto& row = table[index];
         const std::size_t line = index + 1;
@@ -568,6 +597,18 @@ std::vector<Demand> load_demand_csv(const std::string& path) {
         demand.shift_id = required_cell(row, columns, "shift_id", path, line);
         demand.shift_start = required_cell(row, columns, "shift_start", path, line);
         demand.shift_end = required_cell(row, columns, "shift_end", path, line);
+        const bool start_has_timezone = has_explicit_timezone(demand.shift_start);
+        const bool end_has_timezone = has_explicit_timezone(demand.shift_end);
+        if (start_has_timezone != end_has_timezone) {
+            throw std::runtime_error(path + ": line " + std::to_string(line) +
+                ": shift_start and shift_end must both include a timezone offset or both omit it");
+        }
+        if (timestamp_mode_set && explicit_timezone_mode != start_has_timezone) {
+            throw std::runtime_error(path + ": all demand timestamps must consistently include "
+                                     "explicit timezone offsets or omit them");
+        }
+        timestamp_mode_set = true;
+        explicit_timezone_mode = start_has_timezone;
         std::int64_t parsed_start = 0;
         std::int64_t parsed_end = 0;
         try {
@@ -643,6 +684,8 @@ AllocationResult allocate(const std::vector<Officer>& officers,
     }
 
     long long total_slots = 0;
+    bool timestamp_mode_set = false;
+    bool explicit_timezone_mode = false;
     std::vector<std::pair<std::int64_t, std::int64_t>> demand_windows(demands.size());
     for (std::size_t i = 0; i < demands.size(); ++i) {
         const auto& demand = demands[i];
@@ -652,6 +695,18 @@ AllocationResult allocate(const std::vector<Officer>& officers,
             trim(demand.role).empty() || trim(demand.skill).empty()) {
             throw std::invalid_argument("invalid demand at index " + std::to_string(i));
         }
+        const bool start_has_timezone = has_explicit_timezone(demand.shift_start);
+        const bool end_has_timezone = has_explicit_timezone(demand.shift_end);
+        if (start_has_timezone != end_has_timezone) {
+            throw std::invalid_argument(
+                "shift_start and shift_end must both include a timezone offset or both omit it");
+        }
+        if (timestamp_mode_set && explicit_timezone_mode != start_has_timezone) {
+            throw std::invalid_argument(
+                "all demand timestamps must consistently include explicit timezone offsets or omit them");
+        }
+        timestamp_mode_set = true;
+        explicit_timezone_mode = start_has_timezone;
         const std::int64_t start = parse_datetime_minutes(demand.shift_start, "shift_start");
         const std::int64_t end = parse_datetime_minutes(demand.shift_end, "shift_end");
         if (end <= start) {

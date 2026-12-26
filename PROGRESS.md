@@ -71,3 +71,5 @@
 
 - Latest expanded CI identified two cross-platform test issues: the own-admin test expected the wrong error branch, and the invalid-UTF-8 fixture encoded literal backslash text. Both are being corrected based on the Ubuntu/Windows/macOS logs; the native tests, container build/startup smoke test, and CodeQL were successful in that run.
 - Added a reproducible synthetic large-roster benchmark harness with separate validation/allocation timings, executable hashing, result counts, and a CI artifact workflow.
+
+- Added explicit ISO-8601 UTC-offset support for shift timestamps. Explicitly zoned timestamps are normalized to UTC for elapsed duration, overlap, and rest calculations; legacy local-naive timestamps remain supported, and mixed timestamp modes are rejected.

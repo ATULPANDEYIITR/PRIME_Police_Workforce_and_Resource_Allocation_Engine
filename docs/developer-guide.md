@@ -72,3 +72,8 @@ Do not treat `CREATE TABLE IF NOT EXISTS` alone as a migration system for non-ad
 ## Performance measurement
 
 Use `benchmarks/benchmark_allocator.py` to generate deterministic synthetic officer and demand data, run the native validation and allocation commands, and record JSON timings. Keep performance claims tied to the executable hash, workload dimensions, compiler/build mode, hardware, and repeated-run statistics. Do not turn a single GitHub-hosted runner measurement into a production capacity claim. The CI job uploads the benchmark JSON as a workflow artifact.
+
+
+## Timezone input contract
+
+The C++ timestamp parser supports legacy local timestamps and explicit ISO-8601 offsets. Use explicit offsets consistently across all demand rows when a schedule crosses timezone or DST boundaries. The engine normalizes explicit-offset timestamps to UTC minutes before comparing windows and calculating rest gaps, but preserves the original timestamp strings in reports. It intentionally does not bundle a timezone database: callers must supply correct per-timestamp offsets from a trusted IANA timezone implementation or agency source. Tests cover the spring DST transition, invalid offsets, mixed timestamp modes, and CSV preservation.
