@@ -6,6 +6,7 @@ import hmac
 import json
 import shutil
 import subprocess
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.database import connect, initialize_database
+from app.observability import configure_logging
 from app.security import hash_client_identity, hash_password, new_token, token_hash, verify_password
 
 
@@ -82,6 +84,8 @@ class AllocationPayload(BaseModel):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings.from_env()
+    logger = configure_logging()
+    engine_slots = threading.BoundedSemaphore(config.max_concurrent_engine_processes)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -110,18 +114,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.middleware("http")
     async def security_headers(request: Request, call_next):
+        request_id = uuid.uuid4().hex
+        request.state.request_id = request_id
+        started_at = time.monotonic()
         content_length = request.headers.get("content-length")
         if request.url.path == "/api/v1/plans" and content_length:
             try:
                 if int(content_length) > (config.max_upload_bytes * 2 + 1_000_000):
-                    return JSONResponse(
+                    response = JSONResponse(
                         status_code=413, content={"detail": "Upload request exceeds the configured size limit."}
                     )
+                else:
+                    response = None
             except ValueError:
-                return JSONResponse(
+                response = JSONResponse(
                     status_code=400, content={"detail": "Invalid Content-Length header."}
                 )
-        response = await call_next(request)
+        else:
+            response = None
+        try:
+            if response is None:
+                response = await call_next(request)
+        except Exception:
+            logger.exception(
+                "http.request_failed",
+                extra={"request_id": request_id, "method": request.method, "path": request.url.path},
+            )
+            raise
+
+        response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -132,6 +153,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if request.url.path.startswith("/api/") or request.url.path in {"/", "/index.html"}:
             response.headers["Cache-Control"] = "no-store"
+        logger.info(
+            "http.request",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": round((time.monotonic() - started_at) * 1000, 2),
+            },
+        )
         return response
 
     def current_user(request: Request) -> dict:
@@ -168,27 +199,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=403, detail="CSRF token is missing or invalid.")
 
     def run_engine(arguments: list[str], timeout: int = 60) -> subprocess.CompletedProcess:
+        operation = arguments[0] if arguments else "unknown"
         if not config.engine_path.is_file():
+            logger.error("prime.engine_missing", extra={"operation": operation})
             raise HTTPException(status_code=503, detail="PRIME engine executable is unavailable. Build the application first.")
+        if not engine_slots.acquire(timeout=5):
+            logger.warning("prime.engine_capacity_reached", extra={"operation": operation})
+            raise HTTPException(status_code=503, detail="PRIME is processing other plans. Retry shortly.")
+        started_at = time.monotonic()
         try:
-            result = subprocess.run(
-                [str(config.engine_path), *arguments],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=timeout,
-                check=False,
-                shell=False,
+            try:
+                result = subprocess.run(
+                    [str(config.engine_path), *arguments],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=timeout,
+                    check=False,
+                    shell=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                logger.warning(
+                    "prime.engine_timeout",
+                    extra={"operation": operation, "elapsed_ms": round((time.monotonic() - started_at) * 1000, 2)},
+                )
+                raise HTTPException(status_code=504, detail="PRIME engine exceeded its execution time limit.") from exc
+            except OSError as exc:
+                logger.error("prime.engine_start_failed", extra={"operation": operation})
+                raise HTTPException(status_code=503, detail="PRIME engine could not be started.") from exc
+            elapsed_ms = round((time.monotonic() - started_at) * 1000, 2)
+            if result.returncode != 0:
+                logger.warning(
+                    "prime.engine_rejected",
+                    extra={"operation": operation, "elapsed_ms": elapsed_ms, "return_code": result.returncode},
+                )
+                message = (result.stderr or result.stdout or "PRIME engine rejected the request").strip()
+                raise HTTPException(status_code=422, detail=message[-2000:])
+            logger.info(
+                "prime.engine_completed",
+                extra={"operation": operation, "elapsed_ms": elapsed_ms, "return_code": result.returncode},
             )
-        except subprocess.TimeoutExpired as exc:
-            raise HTTPException(status_code=504, detail="PRIME engine exceeded its execution time limit.") from exc
-        except OSError as exc:
-            raise HTTPException(status_code=503, detail="PRIME engine could not be started.") from exc
-        if result.returncode != 0:
-            message = (result.stderr or result.stdout or "PRIME engine rejected the request").strip()
-            raise HTTPException(status_code=422, detail=message[-2000:])
-        return result
+            return result
+        finally:
+            engine_slots.release()
 
     def find_plan(connection, plan_id: str):
         row = connection.execute("SELECT * FROM plans WHERE id = ?", (plan_id,)).fetchone()
