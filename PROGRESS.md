@@ -25,6 +25,18 @@
 - Upgraded `actions/checkout` to `v7`, which uses the Node 24 runtime.
 - Pushed all changes directly to `main` using fast-forward updates and Conventional Commit messages.
 
+## Application layer development (2026-12-26)
+
+- Added a FastAPI web/API layer while retaining the C++17 allocation engine as the sole allocation implementation.
+- Added responsive browser workflow for login, scenario upload and validation, allocation runs, run history, report downloads, user administration, and audit review.
+- Added SQLite persistence for users, sessions, plans, runs, audit events, and login throttling.
+- Added admin/planner/viewer RBAC, PBKDF2 password hashing, opaque hashed sessions, CSRF verification, secure cookie settings, login throttling, password rotation, and disabled-account session revocation.
+- Added health/readiness probes, request/file limits, private UUID-based upload paths, fixed-path subprocess execution, and allocation timeouts.
+- Added Docker multi-stage build and hardened single-worker Compose deployment with non-root user, read-only root filesystem, dropped capabilities, and persistent data volume.
+- Added user/API/developer/database/architecture/deployment/security documentation and web integration tests.
+- Added CI steps for Python integration tests across the OS matrix and a Docker image build.
+- Continued all changes on fix/atomic-report-publication and its existing PR #2. The main branch was not modified by this application extension.
+
 ## Decisions and constraints
 
 - PRIME remains a local planning CLI with no database, network, dispatch, or operational integrations.
