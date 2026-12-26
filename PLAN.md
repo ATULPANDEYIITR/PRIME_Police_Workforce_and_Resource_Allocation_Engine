@@ -24,6 +24,19 @@
 - [ ] Create the requested `backup-before-agent` tag; the connected GitHub actions do not expose tag creation.
 - [ ] Create a versioned release after all CI checks and tag operations are available.
 
+## Application delivery extension
+
+- [x] Add a same-origin FastAPI application that orchestrates the existing C++17 engine.
+- [x] Add responsive browser UI for sign-in, scenario creation, allocation runs, history, and report downloads.
+- [x] Add SQLite user, session, scenario, run, and audit persistence.
+- [x] Add administrator/planner/viewer authorization, CSRF validation, session expiry, password rotation, login throttling, and account disable/revocation.
+- [x] Add file-size limits, private UUID-based storage paths, native subprocess timeouts, and health/readiness checks.
+- [x] Add a non-root multi-stage Docker image and single-instance Docker Compose deployment profile.
+- [x] Document API, user workflows, data model, developer setup, backup, deployment and security boundaries.
+- [ ] Complete new Python integration tests and the three-platform CI matrix for this application layer.
+- [ ] Complete container build validation and a first-run Compose smoke test in a Docker-enabled environment.
+- [ ] Complete an agency-specific security review, backup/restore rehearsal, TLS proxy configuration, and pilot acceptance testing before handling operational data.
+
 ## Milestones
 
 1. **Core engine:** CSV parsing, schema validation, deterministic allocation, and unfilled-demand handling.
