@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add JSON request logs with correlation IDs and duration metadata, plus bounded native-engine process concurrency.
+- Reject placeholder signing secrets and bootstrap passwords, and require operators to set deployment credentials explicitly.
+
 - Add a FastAPI application layer with a responsive same-origin workforce planning dashboard.
 - Add SQLite persistence for users, sessions, scenarios, allocation runs, login throttling, and audit events.
 - Add administrator, planner, and viewer roles with CSRF-protected mutations, PBKDF2 password hashes, session revocation, password rotation, and login throttling.
