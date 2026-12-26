@@ -32,6 +32,9 @@
 - [x] Add administrator/planner/viewer authorization, CSRF validation, session expiry, password rotation, login throttling, and account disable/revocation.
 - [x] Add file-size limits, private UUID-based storage paths, native subprocess timeouts, and health/readiness checks.
 - [x] Add a non-root multi-stage Docker image and single-instance Docker Compose deployment profile.
+- [x] Add gated GitHub Container Registry publishing for versioned images and explicit manual publishing.
+- [x] Add JSON request/engine logs, correlation IDs, and bounded native-engine process concurrency.
+- [x] Reject common placeholder signing secrets and bootstrap credentials at startup.
 - [x] Document API, user workflows, data model, developer setup, backup, deployment and security boundaries.
 - [ ] Complete new Python integration tests and the three-platform CI matrix for this application layer.
 - [ ] Complete container build validation and a first-run Compose smoke test in a Docker-enabled environment.
