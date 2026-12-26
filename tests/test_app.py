@@ -110,6 +110,7 @@ def test_health_routes_and_security_headers(application_client):
     assert ready.status_code == 200, ready.text
     assert client.get("/").status_code == 200
     assert ready.headers["x-content-type-options"] == "nosniff"
+    assert len(ready.headers["x-request-id"]) == 32
 
 
 def test_end_to_end_plan_validation_allocation_and_download(application_client):
