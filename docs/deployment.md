@@ -136,7 +136,7 @@ The app initializes additive SQLite tables and retains existing data. Do not dow
 
 - SQLite and one Uvicorn worker are used for a single-instance internal deployment. Do not scale this container horizontally or put multiple app replicas against the same SQLite file.
 - There is no external identity provider, agency directory integration, multi-factor authentication, or centralized secret manager in this release.
-- The login limiter is per client IP and stored in SQLite. Ensure a reverse proxy does not allow clients to spoof forwarded IP headers.
+- The login limiter is keyed by a keyed hash of client IP plus normalized username and stored in SQLite. Ensure a reverse proxy does not allow clients to spoof forwarded IP headers.
 - Audit events cover application authentication, user administration, scenario creation, and successful allocation. They are not a tamper-proof external audit service.
 - Assignment and unfilled reports are published separately, not as one cross-file transaction.
 - The application has not been independently penetration-tested, certified, or approved for classified or live operational information.
