@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101c2d">
+  <meta name="description" content="PRIME workforce planning and resource allocation decision-support application.">
+  <title>PRIME | Workforce Planning</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="PRIME home">
+        <span class="brand-mark">P</span>
+        <span><strong>PRIME</strong><small>WORKFORCE PLANNING</small></span>
+      </a>
+      <div class="sidebar-rule"></div>
+      <p class="nav-label">WORKSPACE</p>
+      <a class="nav-link active" href="#overview"><span class="nav-icon">▦</span> Overview</a>
+      <a class="nav-link" href="#scenarios"><span class="nav-icon">▤</span> Planning scenarios</a>
+      <a class="nav-link" href="#new-scenario" data-planner-only><span class="nav-icon">＋</span> New scenario</a>
+      <div class="sidebar-bottom">
+        <div class="safety-note"><span class="safety-dot"></span><div><strong>Decision support</strong><small>Human review required before operational use.</small></div></div>
+        <span class="sidebar-version">PRIME 1.1 · LOCAL INSTANCE</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section id="login-view" class="login-wrap">
+        <div class="login-card">
+          <div class="login-emblem">P</div>
+          <p class="eyebrow">SECURE WORKSPACE</p>
+          <h1>Sign in to PRIME</h1>
+          <p class="muted">Use your agency-issued PRIME account to access planning scenarios and allocation reports.</p>
+          <form id="login-form" class="stack-form">
+            <label for="username">Username</label>
+            <input id="username" name="username" autocomplete="username" required maxlength="80">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+            <button class="button primary full" type="submit">Sign in <span>→</span></button>
+          </form>
+          <p id="login-error" class="form-error" role="alert"></p>
+          <p class="login-footnote">Sessions expire automatically. Sign out when you finish.</p>
+        </div>
+      </section>
+
+      <section id="workspace-view" hidden>
+        <header class="topbar">
+          <div><p class="eyebrow">PLANNING CONSOLE</p><h1 id="welcome-title">Overview</h1></div>
+          <div class="topbar-actions">
+            <span class="secure-label"><span class="status-dot"></span> Secure session</span>
+            <div class="user-chip"><span class="avatar" id="user-avatar">P</span><span><strong id="current-user">Planner</strong><small id="current-role">PLANNER</small></span></div>
+            <button id="logout-button" class="button ghost">Sign out</button>
+          </div>
+        </header>
+
+        <div class="content-area">
+          <div class="notice">
+            <span class="notice-icon">i</span>
+            <p><strong>Planning recommendations only.</strong> PRIME does not dispatch personnel or access live police systems. Review roster accuracy, agency policy, rest requirements and every proposed allocation before operational use.</p>
+          </div>
+
+          <section id="overview" class="section-block">
+            <div class="section-heading"><div><p class="eyebrow">AT A GLANCE</p><h2>Planning overview</h2></div><button id="refresh-button" class="button secondary">↻ Refresh</button></div>
+            <div class="metric-grid">
+              <article class="metric-card"><span class="metric-label">Planning scenarios</span><strong id="metric-plans">—</strong><span class="metric-foot">Validated source datasets</span></article>
+              <article class="metric-card"><span class="metric-label">Completed allocations</span><strong id="metric-runs">—</strong><span class="metric-foot">Successfully generated reports</span></article>
+              <article class="metric-card"><span class="metric-label">Assigned positions</span><strong id="metric-assigned">—</strong><span class="metric-foot">Across completed runs</span></article>
+              <article class="metric-card"><span class="metric-label">Unfilled positions</span><strong id="metric-unfilled">—</strong><span class="metric-foot">Requires supervisor attention</span></article>
+            </div>
+          </section>
+
+          <section id="new-scenario" class="section-block" data-planner-only>
+            <div class="section-heading"><div><p class="eyebrow">START A PLAN</p><h2>Create planning scenario</h2><p class="section-description">Upload an officer roster and staffing demand CSV. PRIME validates both files before saving the scenario.</p></div></div>
+            <form id="scenario-form" class="scenario-form">
+              <div class="field-block field-wide"><label for="scenario-name">Scenario name</label><input id="scenario-name" name="name" placeholder="e.g. City zone coverage · January" required maxlength="100"></div>
+              <div class="upload-grid">
+                <label class="upload-card" for="officers-file"><span class="upload-glyph">01</span><strong>Officer roster</strong><small>CSV with officer IDs, roles, skills, zones and hour limits.</small><span class="file-choose">Choose roster CSV</span><span class="file-name" id="officers-file-name">No file selected</span><input id="officers-file" name="officers_file" type="file" accept=".csv,text/csv" required></label>
+                <label class="upload-card" for="demand-file"><span class="upload-glyph">02</span><strong>Staffing demand</strong><small>CSV with shifts, time windows, zones, skills and required counts.</small><span class="file-choose">Choose demand CSV</span><span class="file-name" id="demand-file-name">No file selected</span><input id="demand-file" name="demand_file" type="file" accept=".csv,text/csv" required></label>
+              </div>
+              <div class="form-footer"><p>Files are stored in the configured private application data directory. Maximum size is 25 MiB per file by default.</p><button id="create-scenario-button" class="button primary" type="submit">Validate and save scenario <span>→</span></button></div>
+            </form>
+          </section>
+
+          <section id="scenarios" class="section-block">
+            <div class="section-heading"><div><p class="eyebrow">WORKSPACE RECORDS</p><h2>Planning scenarios</h2><p class="section-description">Validated datasets and their completed allocation runs.</p></div><span id="scenario-count" class="count-pill">0 scenarios</span></div>
+            <div id="plans-container" class="plans-container"><div class="empty-state"><span>▤</span><strong>No planning scenarios yet</strong><p>Upload a roster and demand file to create your first scenario.</p></div></div>
+          </section>
+
+          <section id="admin-section" class="section-block" hidden>
+            <div class="section-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h2>User administration</h2><p class="section-description">Create planner and read-only accounts. Disable accounts to revoke their active sessions.</p></div></div>
+            <form id="user-form" class="user-form">
+              <div><label for="new-username">Username</label><input id="new-username" required minlength="3" maxlength="80" pattern="[A-Za-z0-9_.-]+"></div>
+              <div><label for="new-password">Temporary password</label><input id="new-password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></div>
+              <div><label for="new-role">Role</label><select id="new-role"><option value="planner">Planner</option><option value="viewer">Viewer</option><option value="admin">Administrator</option></select></div>
+              <button class="button primary" type="submit">Create account</button>
+            </form>
+            <div id="users-container" class="users-container"></div>
+            <div class="section-heading audit-heading"><div><p class="eyebrow">ACCOUNTABILITY</p><h2>Recent audit events</h2></div></div>
+            <div id="audit-container" class="audit-container"></div>
+          </section>
+
+          <footer class="page-footer"><span>PRIME · Workforce Planning Engine</span><span>Human approval required · No live dispatch integration</span></footer>
+        </div>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+</body>
+</html>
