@@ -18,6 +18,7 @@ class Settings:
     max_upload_bytes: int = 25 * 1024 * 1024
     session_ttl_seconds: int = 8 * 60 * 60
     allocation_timeout_seconds: int = 180
+    max_concurrent_engine_processes: int = 2
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -34,6 +35,7 @@ class Settings:
             max_upload = int(os.getenv("PRIME_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
             session_ttl = int(os.getenv("PRIME_SESSION_TTL_SECONDS", str(8 * 60 * 60)))
             allocation_timeout = int(os.getenv("PRIME_ALLOCATION_TIMEOUT_SECONDS", "180"))
+            max_concurrent_engine = int(os.getenv("PRIME_MAX_CONCURRENT_ENGINE_PROCESSES", "2"))
         except ValueError as exc:
             raise RuntimeError("PRIME upload, session, and timeout settings must be integers.") from exc
         if not 1024 <= max_upload <= 100 * 1024 * 1024:
@@ -42,6 +44,8 @@ class Settings:
             raise RuntimeError("PRIME_SESSION_TTL_SECONDS must be between 300 and 86400.")
         if not 5 <= allocation_timeout <= 1800:
             raise RuntimeError("PRIME_ALLOCATION_TIMEOUT_SECONDS must be between 5 and 1800.")
+        if not 1 <= max_concurrent_engine <= 8:
+            raise RuntimeError("PRIME_MAX_CONCURRENT_ENGINE_PROCESSES must be between 1 and 8.")
         secure_raw = os.getenv("PRIME_SECURE_COOKIE", "true").strip().lower()
         if secure_raw in {"1", "true", "yes"}:
             secure_cookie = True
@@ -60,4 +64,5 @@ class Settings:
             max_upload_bytes=max_upload,
             session_ttl_seconds=session_ttl,
             allocation_timeout_seconds=allocation_timeout,
+            max_concurrent_engine_processes=max_concurrent_engine,
         )
