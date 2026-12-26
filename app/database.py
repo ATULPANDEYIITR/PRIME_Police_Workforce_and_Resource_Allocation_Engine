@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from typing import Iterator
@@ -86,8 +87,13 @@ def connect(settings: Settings) -> Iterator[sqlite3.Connection]:
 
 
 def initialize_database(settings: Settings, hash_password) -> None:
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
-    settings.database_path.parent.mkdir(parents=True, exist_ok=True)
+    # The app process keeps a restrictive umask for all subsequent uploads,
+    # SQLite sidecars, and generated reports.
+    os.umask(0o077)
+    settings.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    settings.database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(settings.data_dir, 0o700)
+    os.chmod(settings.database_path.parent, 0o700)
     with connect(settings) as connection:
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(SCHEMA)
@@ -109,3 +115,5 @@ def initialize_database(settings: Settings, hash_password) -> None:
                 "INSERT INTO users(username, password_hash, role, created_at) VALUES (?, ?, 'admin', ?)",
                 (username, hash_password(password), datetime.now(timezone.utc).isoformat()),
             )
+    if settings.database_path.exists():
+        os.chmod(settings.database_path, 0o600)
